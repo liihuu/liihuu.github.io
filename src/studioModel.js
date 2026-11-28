@@ -99,7 +99,7 @@ export function studioModel (parts=[]) {
   // Continue the floor and walls past the camera so the viewport is inside the room.
   for (let ix=0; ix<4; ix++) for (let iz=0; iz<4; iz++) {
     const x=-3+6*ix, z=-2.25+4.5*iz
-    quad([x,.03,z+4.5],[x+6,.03,z+4.5],[x+6,.03,z],[x,.03,z],'#ffffff',uv(0,700,1000,760))
+    quad([x,.03,z+4.5],[x+6,.03,z+4.5],[x+6,.03,z],[x,.03,z],'#ffffff',uv(32,684,960,768))
   }
   // Negative UVs select untextured materials. The second component selects the neutral lighting for wall finishes.
   const plasterColor='#d7d4c9'

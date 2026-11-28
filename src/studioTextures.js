@@ -267,8 +267,13 @@ export function makeAtlas (portrait) {
   function region (x,y,w,h,draw) {
     g.save();g.translate(x,y);g.beginPath();g.rect(0,0,w,h);g.clip();draw();g.restore()
   }
-  region(0,700,1000,760,()=>{
-    g.fillStyle='#b98a64';g.fillRect(0,0,1000,760)
+  // Wrap the grain into a gutter so mipmap filtering across a floor tile edge
+  // samples the adjoining planks, including where four tiles meet.
+  const floorTile=document.createElement('canvas')
+  floorTile.width=960;floorTile.height=768
+  {
+    const g=floorTile.getContext('2d')
+    g.fillStyle='#b98a64';g.fillRect(0,0,960,768)
     for(let i=0;i<12;i++){
       const y=i*64
       g.fillStyle=['#cfa67e','#d9b18a','#d3aa83','#deba94'][i%4];g.fillRect(0,y+2,1000,61)
@@ -279,6 +284,11 @@ export function makeAtlas (portrait) {
         const x=(i*131+k*223)%850;g.beginPath();g.moveTo(x,y+9+k*13);g.bezierCurveTo(x+55,y+3+k*13,x+78,y+16+k*13,x+145,y+9+k*13);g.stroke()
       }
     }
+  }
+  region(0,660,1024,816,()=>{
+    g.translate(32,24)
+    g.fillStyle=g.createPattern(floorTile,'repeat')
+    g.fillRect(-32,-24,1024,816)
   })
   // The woven mat and its inset seam share the rounded top face.
   region(1080,710,896,287,()=>{
