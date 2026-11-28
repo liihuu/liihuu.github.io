@@ -205,18 +205,18 @@ function softwareRenderer (canvas, vertices, atlas) {
         (1-sy*(matrix[1]*x+matrix[4]*y+matrix[7]*z))*h/2,matrix[2]*x+matrix[5]*y+matrix[8]*z]
     }
     for(let i=0;i<vertices.length;i+=36) {
-      const a=project(i),b=project(i+12),c=project(i+24)
-      const bx=b[0]-a[0],by=b[1]-a[1],cx=c[0]-a[0],cy=c[1]-a[1], det=bx*cy-by*cx
+      const vertexA=project(i),vertexB=project(i+12),vertexC=project(i+24)
+      const bx=vertexB[0]-vertexA[0],by=vertexB[1]-vertexA[1],cx=vertexC[0]-vertexA[0],cy=vertexC[1]-vertexA[1], det=bx*cy-by*cx
       if(Math.abs(det)<.001)continue
       const light=.76+.28*Math.max(0,(-.56*vertices[i+3]+.83*vertices[i+4]+.68*vertices[i+5])/1.21)
       const surfaceLight=vertices[i+10]<-1.5 ? .88+(light-.88)*.18 : light
       const fill=[6,7,8].map(k=>vertices[i+k]*surfaceLight*255)
-      const minX=Math.max(0,Math.floor(Math.min(a[0],b[0],c[0]))),maxX=Math.min(w-1,Math.ceil(Math.max(a[0],b[0],c[0])))
-      const minY=Math.max(0,Math.floor(Math.min(a[1],b[1],c[1]))),maxY=Math.min(h-1,Math.ceil(Math.max(a[1],b[1],c[1])))
+      const minX=Math.max(0,Math.floor(Math.min(vertexA[0],vertexB[0],vertexC[0]))),maxX=Math.min(w-1,Math.ceil(Math.max(vertexA[0],vertexB[0],vertexC[0])))
+      const minY=Math.max(0,Math.floor(Math.min(vertexA[1],vertexB[1],vertexC[1]))),maxY=Math.min(h-1,Math.ceil(Math.max(vertexA[1],vertexB[1],vertexC[1])))
       for(let y=minY;y<=maxY;y++)for(let x=minX;x<=maxX;x++){
-        const dx=x+.5-a[0],dy=y+.5-a[1],u=(dx*cy-dy*cx)/det,v=(bx*dy-by*dx)/det,t=1-u-v
+        const dx=x+.5-vertexA[0],dy=y+.5-vertexA[1],u=(dx*cy-dy*cx)/det,v=(bx*dy-by*dx)/det,t=1-u-v
         if(Math.min(u,v,t)<0)continue
-        const k=y*w+x,z=t*a[2]+u*b[2]+v*c[2]
+        const k=y*w+x,z=t*vertexA[2]+u*vertexB[2]+v*vertexC[2]
         if(z<=depth[k])continue
         depth[k]=z
         let source=fill,offset=0
@@ -411,6 +411,7 @@ export default function Studio () {
     const animateTyping=createTypingMotion(model,parts,part=>gpu?.update(part.start,model.subarray(part.start,part.end)),movePart)
     const target=gpu?canvas:fallback.current
     const render=gpu?gpu.draw:softwareRenderer(target,model,atlas)
+    let loading=document.getElementById('page-loading')
 
     const editor=document.createElement('canvas')
     const screenScale=gpu?.screenScale ?? 1
@@ -573,6 +574,11 @@ export default function Studio () {
         const skyEvent=elapsed>=0 && elapsed<1 ? (motion.matches ? .5 : elapsed) : -1
         render(matrix,2*size/w,2*size/h,night,changed?editor:null,lampPower,screenPower,skyEvent)
         paintSteam(motion.matches?0:now/1000)
+        if(loading){
+          document.getElementById('root').inert=false
+          loading.remove()
+          loading=null
+        }
         lastDraw=now;dirty=false
       }
       if(!motion.matches)frame=requestAnimationFrame(draw)

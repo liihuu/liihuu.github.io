@@ -98,6 +98,16 @@
       }
     </script>
     <script>
+      window.addEventListener('error', function (event) {
+        if (!(event.target instanceof HTMLScriptElement) && !event.error) return
+        const loading = document.getElementById('page-loading')
+        if (!loading) return
+        loading.querySelector('label').textContent = '工作室加载失败'
+        loading.querySelector('progress').hidden = true
+        loading.querySelector('button').hidden = false
+      }, true)
+    </script>
+    <script>
       (function () {
         var theme = localStorage.getItem('theme')
         if (theme !== 'light' && theme !== 'dark') {
@@ -110,8 +120,36 @@
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="page-loading">
+      <label for="loading-progress">正在加载工作室…</label>
+      <progress id="loading-progress"></progress>
+      <button type="button" hidden onclick="location.reload()">重新加载</button>
+    </div>
+    <script>
+      (() => {
+        const sizes = /* built resource sizes */ null
+        const pending = new Map(Object.entries(sizes ?? {
+          '/src/main.jsx': 1, '/src/styles.css': 1, '/avatar.jpg': 1
+        }))
+        const bar = document.getElementById('loading-progress')
+        if (!pending.size || !window.PerformanceObserver) return
+        bar.max = [...pending.values()].reduce((total, size) => total + size, 0)
+        bar.value = 0
+        const observer = new PerformanceObserver(list => {
+          for (const entry of list.getEntries()) {
+            const url = new URL(entry.name)
+            if (url.origin !== location.origin || !pending.has(url.pathname)) continue
+            bar.value += pending.get(url.pathname)
+            pending.delete(url.pathname)
+          }
+          if (!pending.size) observer.disconnect()
+        })
+        observer.observe({ type: 'resource', buffered: true })
+      })()
+    </script>
+    <div id="root" inert></div>
     <noscript>
+      <style>#page-loading { display: none }</style>
       <div class="page">
         <main class="shell">
           <section class="profile">

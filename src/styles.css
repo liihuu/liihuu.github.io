@@ -6,6 +6,12 @@
 }
 * { box-sizing: border-box }
 body, figure, h1, h2 { margin: 0 }
+#page-loading {
+  position: fixed; inset: 0; z-index: 10; display: grid; place-content: center;
+  justify-items: center; gap: 14px; background: #b3bcaa; color: #31443c; font-size: 14px;
+}
+[data-theme="dark"] #page-loading { background: #1e2b38; color: #f4eddf }
+#loading-progress { width: min(200px, 65vw); height: 8px; accent-color: currentColor }
 button { font: inherit; color: inherit; cursor: pointer }
 a { color: inherit; text-underline-offset: .22em }
 button:focus-visible, a:focus-visible { outline: 3px solid #f1b45a; outline-offset: 3px }
