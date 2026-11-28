@@ -86,6 +86,10 @@ const fragmentSource = `
     float moonlight=.65/(1.+dot(moon,moon));
     vec3 lamplight=base*(vec3(.19,.25,.38)+moonlight*vec3(.19,.29,.48)+
       lampPower*(beam+.60*bounce)*vec3(1.25,.80,.34)+glow*vec3(.31,.57,.63)*screenPower);
+    if(texcoord.y < -1.5) {
+      float fill=.78+.07*moonlight+.06*lampPower*bounce+.04*screenPower*glow;
+      lamplight=base*fill*(1.-.24*wall*exp(-dot(shadow,shadow)));
+    }
     bool bulb=length(radial)<${diffuserRadius} && abs(axial)<.002;
     if(bulb) lamplight=mix(base*.42,vec3(1.,.91,.63),lampPower);
     if(bulb) daylight=mix(base*.65,vec3(1.,.94,.76),lampPower);
@@ -244,9 +248,14 @@ function softwareRenderer (canvas, vertices, atlas) {
           const warm=lampPower*(beam+.6/(1+2.7*(lx*lx+ly*ly+lz*lz)))
           const cool=screenPower/(1+1.4*((.69*(wx-.05))**2+(.94*(wy-2.12))**2+(.72*(wz+1.25))**2))
           const moon=.65/(1+(.64*(wx+2.84))**2+(.66*(wy-2.12))**2+(.54*(wz+.08))**2)
-          r+=(.19+.19*moon+1.25*warm+.31*cool-r)*night
-          g+=(.25+.29*moon+.80*warm+.57*cool-g)*night
-          b+=(.38+.48*moon+.34*warm+.63*cool-b)*night
+          if(vertices[i+10]<-1.5){
+            const fill=.78+.07*moon+.06*lampPower/(1+2.7*(lx*lx+ly*ly+lz*lz))+.04*cool
+            r+=(fill-r)*night;g+=(fill-g)*night;b+=(fill-b)*night
+          }else{
+            r+=(.19+.19*moon+1.25*warm+.31*cool-r)*night
+            g+=(.25+.29*moon+.80*warm+.57*cool-g)*night
+            b+=(.38+.48*moon+.34*warm+.63*cool-b)*night
+          }
         }
         // The diffuser itself changes brightness even in a sunlit room.
         if(litSurface){
@@ -494,9 +503,9 @@ export default function Studio () {
           }
         }
         // A reversal traverses only the remaining part of the same sky path.
-        const duration=1600*Math.abs(targetNight-startNight)
+        const duration=3400*Math.abs(targetNight-startNight)
         const t=duration && !motion.matches ? clamp((now-started)/duration,0,1) : 1
-        night=t===1 ? targetNight : startNight+(targetNight-startNight)*t
+        night=t===1 ? targetNight : startNight+(targetNight-startNight)*t*t*(3-2*t)
         const pausedNow=typingPausedAt?now-typingPausedAt:0
         const typing=typingFrame(now-typingStart-typingPause-pausedNow)
         const count=motion.matches?Infinity:typing.count

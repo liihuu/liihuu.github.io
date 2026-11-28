@@ -28,10 +28,10 @@ export function studioModel (parts=[]) {
     tri([a,b,c],color,null,uv && [uv[0],uv[1],uv[2]])
     tri([a,c,d],color,null,uv && [uv[0],uv[2],uv[3]])
   }
-  function box (x,y,z,w,h,d,color) {
+  function box (x,y,z,w,h,d,color,uv) {
     const points = Array.from({length:8},(_,i) => [x+(i&1?w:-w)/2,y+(i&2?h:-h)/2,z+(i&4?d:-d)/2])
     for (const face of [[4,5,7,6],[1,0,2,3],[5,1,3,7],[0,4,6,2],[6,7,3,2],[0,1,5,4]]) {
-      quad(...face.map(i=>points[i]),color)
+      quad(...face.map(i=>points[i]),color,uv)
     }
   }
   // Horizontal rounded sections can taper independently: useful for moulded
@@ -101,8 +101,10 @@ export function studioModel (parts=[]) {
     const x=-3+6*ix, z=-2.25+4.5*iz
     quad([x,.03,z+4.5],[x+6,.03,z+4.5],[x+6,.03,z],[x,.03,z],'#ffffff',uv(0,700,1000,760))
   }
-  box(8.9,6,-2.28,24,12,.13,'#bccac2')
-  box(-3.04,6,9,.13,12,23,'#e1d9ca')
+  // Negative UVs select untextured materials. Mark plaster in the second component.
+  const plasterUV=Array(4).fill([-1,-2])
+  box(8.9,6,-2.28,24,12,.13,'#bccac2',plasterUV)
+  box(-3.04,6,9,.13,12,23,'#e1d9ca',plasterUV)
   box(8.9,.15,-2.18,24,.22,.10,baseboard)
   box(-2.94,.15,9,.10,.22,23,baseboard)
 

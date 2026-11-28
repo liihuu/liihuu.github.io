@@ -7,7 +7,8 @@ function layer(){
   return canvas
 }
 function landscape(time){
-  const canvas=layer(), g=canvas.getContext('2d')
+  const sky=layer(), terrain=layer()
+  let g=sky.getContext('2d')
   let seed=1573
   const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
   const pick=(day,dusk,night)=>[day,dusk,night][time]
@@ -33,6 +34,7 @@ function landscape(time){
     const x=random()*W,y=random()*310,r=.4+random()*1.6
     if(time===2)oval(x,y,r,r,'#e8e4d1')
   }
+  g=terrain.getContext('2d')
   const cloudTop=pick('#fff4dc','#ffd9b4','#70798c'),cloudBase=pick('#c2d4d7','#c29298','#495874')
   for(const [cx,cy,span] of [[-20,114,180],[155,120,155],[435,201,90],[787,117,224],[962,178,100]]){
     const cloud=wash(cy-span*.38,cy+15,[cloudTop,cloudTop,cloudBase])
@@ -105,8 +107,9 @@ function landscape(time){
     line(x-5,eave+2,x+w+4,eave+7,shade,3)
     for(let row=0;row<2;row++)for(let col=0;col<3;col++){
       const wx=x+w*(.11+col*.295),wy=eave+12+row*(h*.41)+col
-      const lit=random()>.44
-      const glass=time===2 && lit?'#f3cc8e':pick('#7e9b9e','#999097','#354757')
+      const occupancy=random()
+      const lit=occupancy>.44
+      const glass=time===2 && lit?'#f3cc8e':pick('#7e9b9e',occupancy>.77?'#e1b991':'#999097','#354757')
       rect(wx-1.6,wy-1.6,w*.15+3,h*.19+3,shade)
       rect(wx,wy,w*.15,h*.19,glass)
       rect(wx+w*.071,wy,1.5,h*.19,plaster)
@@ -139,12 +142,13 @@ function landscape(time){
     x+=w*.98
   }
   tree(873,638,57);tree(25,650,55)
-  return canvas
+  return {sky,terrain}
 }
 
 export function createWindowSky(){
   const canvas=layer(),g=canvas.getContext('2d')
   const exposures=[]
+  const foreground=layer(),fg=foreground.getContext('2d')
   let previousPhase=-1,previousTick=-2
   return {canvas,paint(phase,progress=-1){
     const tick=progress<0?-1:Math.floor(progress*72)
@@ -152,15 +156,15 @@ export function createWindowSky(){
     previousPhase=phase;previousTick=tick
     const position=phase*2,index=Math.min(2,Math.floor(position)),mix=position-index
     const exposure=i=>exposures[i]??=landscape(i)
-    g.globalAlpha=1;g.drawImage(exposure(index),0,0)
-    if(mix){g.globalAlpha=mix;g.drawImage(exposure(index+1),0,0);g.globalAlpha=1}
+    g.globalAlpha=1;g.drawImage(exposure(index).sky,0,0)
+    if(mix){g.globalAlpha=mix;g.drawImage(exposure(index+1).sky,0,0);g.globalAlpha=1}
     // Keep the sun and moon moving along the existing day/night transition.
     const night=phase>.52
     const travel=night?(phase-.52)/.48:phase/.52
     const skyX=597,skyY=143
     const cx=night?skyX-32*(1-travel):skyX+115*travel
-    const cy=skyY+171*(night?1-travel:travel)
-    const alpha=night?travel:1-travel
+    const cy=skyY+205*(night?1-travel:travel)
+    const alpha=night?Math.min(1,travel*2):Math.min(1,(1-travel)*2.8)
     g.globalAlpha=alpha
     g.save()
     g.translate(cx,cy)
@@ -180,6 +184,18 @@ export function createWindowSky(){
     g.beginPath();g.arc(0,0,discRadius,0,2*Math.PI);g.fill()
     g.restore()
     g.globalAlpha=1
+    if(mix){
+      fg.clearRect(0,0,W,H)
+      fg.globalAlpha=1-mix
+      fg.drawImage(exposure(index).terrain,0,0)
+      fg.globalCompositeOperation='lighter'
+      fg.globalAlpha=mix
+      fg.drawImage(exposure(index+1).terrain,0,0)
+      fg.globalCompositeOperation='source-over'
+      g.drawImage(foreground,0,0)
+    }else{
+      g.drawImage(exposure(index).terrain,0,0)
+    }
     if(progress>=0){
       g.globalAlpha=Math.min(1,progress*12,(1-progress)*9)
       if(!night){

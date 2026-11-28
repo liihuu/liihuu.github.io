@@ -32,6 +32,7 @@ const notes={
   leaves:[370,530,.035],contact:[330,640,.04],monitorSwitch:[520,980,.045]
 }
 export function playContact(ctx,kind){
+  if(!Object.hasOwn(notes,kind))return
   const [low,high,length]=notes[kind]
   for(const [frequency,level] of [[low,.065],[high,.026]]){
     const osc=ctx.createOscillator(),gain=ctx.createGain(),t=ctx.currentTime
