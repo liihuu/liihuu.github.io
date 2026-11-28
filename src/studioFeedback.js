@@ -29,14 +29,15 @@ const notes={
   desk:[152,284,.075],shelf:[192,320,.075],book:[138,207,.055],
   drawer:[134,220,.10],lampSwitch:[730,1310,.035],key:[420,1280,.045],
   keyboard:[260,640,.05],mouse:[940,1750,.029],chair:[155,370,.085],
-  leaves:[370,530,.035],contact:[330,640,.04],monitorSwitch:[520,980,.045]
+  leaves:[370,530,.035],clock:[784,1568,.65],contact:[330,640,.04],monitorSwitch:[520,980,.045]
 }
-export function playContact(ctx,kind){
+export function playContact(ctx,kind,note){
   if(!Object.hasOwn(notes,kind))return
-  const [low,high,length]=notes[kind]
+  const pitch=[261.63,293.66,329.63,392,440][note]
+  const [low,high,length]=kind==='book' && pitch ? [pitch,pitch*2,.48] : notes[kind]
   for(const [frequency,level] of [[low,.065],[high,.026]]){
     const osc=ctx.createOscillator(),gain=ctx.createGain(),t=ctx.currentTime
-    osc.type=kind==='window' || kind==='cup'?'sine':'triangle'
+    osc.type=['window','cup','book','clock'].includes(kind)?'sine':'triangle'
     osc.frequency.value=frequency
     gain.gain.setValueAtTime(.0001,t)
     gain.gain.exponentialRampToValueAtTime(level,t+.004)

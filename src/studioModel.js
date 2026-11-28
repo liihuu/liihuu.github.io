@@ -173,7 +173,7 @@ export function studioModel (parts=[]) {
   for(const x of [1.06,2.37]) box(x,2.49,-2.1,.08,.22,.13,edge)
   const spines=['#b85b42','#e5b871','#425e62','#f0d5a9','#658e84']
   spines.forEach((color,i)=>{
-    part('book')
+    part('book',{note:i})
     const h=.34+.11*Math.sin(i*1.8)
     const x=1.02+i*.14
     box(x,2.65+h/2,-2.0,.099,h-.018,.218,'#dfcfaf')
@@ -334,6 +334,50 @@ export function studioModel (parts=[]) {
     tube(framePoint(dx,.052,.0232),[portrait.x+dx,1.3024,portrait.z-.1312],.0064,.0064,'#847561')
   }
   tube([portrait.x-.0448,1.3024,portrait.z-.1312],[portrait.x+.0448,1.3024,portrait.z-.1312],.0064,.0064,'#847561')
+
+  part('handheld')
+  const handheld=objects.handheld
+  const consoleScale=handheld.width/.66
+  const depth=handheld.height/consoleScale
+  const consoleStart=vertices.length
+  // The bottom casting rolls under the lip. A narrow gasket separates the halves.
+  shell(0,0,[[-.046,.606,depth-.038,.042],[-.037,.646,depth-.012,.052],
+    [-.023,.66,depth,.055]],'#77786b')
+  shell(0,0,[[-.023,.66,depth,.055],[-.019,.657,depth-.003,.054]],'#454b45')
+  shell(0,0,[[-.019,.658,depth-.002,.054],[-.009,.66,depth,.055],
+    [.002,.652,depth-.008,.052],[.008,.634,depth-.024,.047]],'#ddd6c2')
+
+  // Smoked cover glass, a printed mask, and a reflective LCD under the glass.
+  shell(0,-.012,[[.0082,.381,.239,.029],[.012,.373,.231,.026]],'#555950')
+  shell(0,-.012,[[.012,.373,.231,.026],[.014,.368,.226,.024]],
+    '#303a35',[1474,1514,360,220])
+
+  // Set the rubber rocker and crowned action buttons into dark sockets.
+  tube([-.244,.008,0],[-.244,.010,0],.061,.059,'#a29f8f')
+  tube([-.244,.010,0],[-.244,.012,0],.052,.052,'#565953')
+  for(const [w,d] of [[.101,.033],[.033,.101]]){
+    shell(-.244,0,[[.012,w,d,.006],[.020,w,d,.006],
+      [.024,w-.006,d-.006,.005]],'#363e3b')
+  }
+  for(const [x,z] of [[.217,.022],[.273,-.027]]){
+    tube([x,.008,z],[x,.011,z],.030,.029,'#897e71')
+    tube([x,.011,z],[x,.018,z],.024,.024,'#733d35')
+    tube([x,.018,z],[x,.024,z],.024,.021,'#ae6153')
+  }
+  for(const x of [-.033,.033]){
+    shell(x,.125,[[.008,.041,.014,.006],[.011,.038,.012,.005]],'#817e71')
+  }
+  for(let i=0;i<4;i++){
+    shell(.214+.015*i,.085,[[.0082,.007,.028,.003]],'#8d897b')
+  }
+  // Charging port on the near edge, visible at a low viewing angle.
+  box(.008,-.022,depth/2,.064,.015,.002,'#424943')
+  box(.008,-.023,depth/2+.0015,.042,.003,.002,'#989989')
+  for(let i=consoleStart;i<vertices.length;i+=12){
+    vertices[i]=handheld.x+vertices[i]*consoleScale
+    vertices[i+1]=handheld.y+vertices[i+1]*consoleScale
+    vertices[i+2]=handheld.z+vertices[i+2]*consoleScale
+  }
 
   part('keyboard')
   const pitch=.099,keyboardLeft=-1.23

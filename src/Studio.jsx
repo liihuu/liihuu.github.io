@@ -5,12 +5,19 @@ import { createWindowSky, chartStage, drawChartPreview, drawEditorCode, drawScre
 
 import { createTypingMotion } from './typingMotion'
 import { pickPart, playContact, movePart } from './studioFeedback'
+import { DeskArcade } from './DeskArcade'
 import ThemeSwitcher from './ThemeSwitcher'
 import { applyTheme, getStoredTheme } from './themes'
 import { drinkSurface, objects, profile } from './studioObjects'
 import qrcode from './assets/qrcode.png'
 
-const interactiveFaces=[['portrait',objects.portrait],['lampSwitch',{...lampSwitch,label:'台灯电源开关'}],['monitorSwitch',objects.monitorSwitch]]
+const interactiveFaces=[['handheld',objects.handheld],['portrait',objects.portrait],['lampSwitch',{...lampSwitch,label:'台灯电源开关'}],['monitorSwitch',objects.monitorSwitch],
+  ['clock',{label:'敲响挂钟',x:clockCenter[0],y:clockCenter[1],z:clockCenter[2]+.05,width:.52,height:.52}],
+  ['cup',{label:'轻碰咖啡杯',x:drinkSurface[0],y:1.44,z:drinkSurface[2]+.1,width:.26,height:.26}],
+  ['drawer',{label:'开合底层抽屉',x:1.82,y:.28,z:-.26,width:.76,height:.3}],
+  ['mouse',{label:'点击鼠标',x:.91,y:1.35,z:-.46,width:.22,height:.12}],
+  ...['哆','来','咪','嗦','啦'].map((name,i)=>['book'+i,{label:'弹奏书脊 · '+name,x:1.02+i*.14,y:2.80,z:-1.875,width:.116,height:.3}])
+]
 const HOME = { yaw: .48, pitch: .28 }
 const centre = [.05,1.85,-.46]
 const clamp = (v,min,max) => Math.min(max,Math.max(min,v))
@@ -400,6 +407,7 @@ export default function Studio () {
   const clockHands=useRef(null)
   const [portrait,setPortrait]=useState(undefined)
   const hitAreas=useRef({}), resetView=useRef(null)
+  const [arcade,setArcade]=useState(false)
   const activateObject=useRef(null)
   const [theme,setTheme]=useState(getStoredTheme)
   const changeLighting=useRef(null)
@@ -465,7 +473,10 @@ export default function Studio () {
     const clockTimer=window.setInterval(updateClockHands,250)
     let windowEventStart=-Infinity,windowEventTimer
     function activate(part){
-      if(!part || part.kind==='project' || part.kind==='lamp')return
+      if(!part)return
+      if(part.kind==='handheld'){setArcade(true);return}
+      if(part.kind==='project')return
+      if(part.kind==='lamp')return
       if(part.kind==='chairBase')part=parts.find(p=>p.kind==='chair')
       if(part.kind==='portrait'){dialog.current.showModal();return}
       const kind=part.kind
@@ -473,7 +484,7 @@ export default function Studio () {
       if(Audio){
         audio??=new Audio()
         if(audio.state==='suspended')audio.resume().catch(()=>{})
-        playContact(audio,kind)
+        playContact(audio,kind,part.note)
       }
       if(kind==='window'){
         windowEventStart=performance.now()
@@ -507,7 +518,7 @@ export default function Studio () {
       }
       refresh()
     }
-    activateObject.current=key=>activate(key==='monitorSwitch'?{kind:key}:parts.find(part=>part.kind===key))
+    activateObject.current=key=>activate(key==='monitorSwitch'?{kind:key}:parts.find(part=>part.kind==='book'?'book'+part.note===key:part.kind===key))
     function draw(now) {
       frame=0
       if(!visible || document.hidden)return
@@ -542,14 +553,14 @@ export default function Studio () {
           clockHands.current.style.height=unit*.52+'px'
           clockHands.current.style.transform=`translate(-50%, -50%) matrix(${a}, ${b*d}, 0, ${c}, 0, 0)`
           for(const [key,obj] of interactiveFaces){
-            const rake=obj.rake || 0
+            const downY=obj.horizontal?0:-1, downZ=obj.horizontal?1:(obj.rake || 0)
             const node=hitAreas.current[key]
-            const x=obj.x-obj.width/2-centre[0], y=obj.y+obj.height/2-centre[1], z=obj.z-obj.height*rake/2-centre[2]
+            const x=obj.x-obj.width/2-centre[0], y=obj.y-downY*obj.height/2-centre[1], z=obj.z-downZ*obj.height/2-centre[2]
             const left=w/(2*ratio)+unit*(a*x-b*z)
             const top=h/(2*ratio)-unit*(-b*d*x+c*y-a*d*z)
             node.style.width=obj.width*unit+'px'
             node.style.height=obj.height*unit+'px'
-            node.style.transform='matrix('+[a,b*d,-b*rake,c+a*d*rake,left,top].join(',')+')'
+            node.style.transform='matrix('+[a,b*d,-b*downZ,-c*downY+a*d*downZ,left,top].join(',')+')'
           }
         }
         // A reversal traverses only the remaining part of the same sky path.
@@ -680,10 +691,12 @@ export default function Studio () {
     </div>
     <div ref={mood} className="mood-indicator mood-indicator--hidden" aria-label="人物状态正常" aria-live="polite" />
     {interactiveFaces.map(([key,obj])=>
-      <button key={key} data-object-key={key} className={'object-hit'+(key==='monitorSwitch'?' monitor-switch-hit':'')} aria-label={obj.label} aria-pressed={key==='portrait'?undefined:true} aria-haspopup={key==='portrait'?'dialog':undefined}
+      <button key={key} data-object-key={key} className={'object-hit'+(key==='monitorSwitch'?' monitor-switch-hit':'')} aria-label={obj.label} aria-pressed={['monitorSwitch','lampSwitch'].includes(key)?true:undefined} aria-haspopup={['handheld','portrait'].includes(key)?'dialog':undefined}
+        style={['handheld','monitorSwitch','lampSwitch','portrait'].includes(key)?undefined:{pointerEvents:'none'}}
         ref={el=>{hitAreas.current[key]=el}} onClick={()=>activateObject.current?.(key)} />
     )}
     <ThemeSwitcher theme={theme} onChange={switchScene} />
+    {arcade && <DeskArcade onClose={()=>setArcade(false)} />}
     <div className="view-controls">
       <span className="view-hint">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18M7 8l-4 4 4 4m10-8 4 4-4 4"/></svg>

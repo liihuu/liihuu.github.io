@@ -1,6 +1,6 @@
 import { keyboardKeys } from './keyboardLayout'
 import { lampBase } from './taskLamp'
-import { drinkSurface, profile } from './studioObjects'
+import { drinkSurface, objects, profile } from './studioObjects'
 
 const setup=`import { init } from 'klinecharts'
 import candles from './candles.json'
@@ -315,6 +315,15 @@ export function makeAtlas (portrait) {
       g.bezierCurveTo(x+115,y-9*Math.sin(i*.11),x+209,y+12*Math.cos(i*.12),x+325+i%190,y+2)
       g.stroke()
     }
+    const handheld=objects.handheld
+    const pixelsX=1000/4.64,pixelsZ=480/1.64
+    const left=(handheld.x-handheld.width/2+2.20)*pixelsX
+    const rear=(handheld.z-handheld.height/2+1.80)*pixelsZ
+    g.save()
+    g.shadowColor='#322a2288';g.shadowBlur=5;g.shadowOffsetX=3;g.shadowOffsetY=2
+    g.fillStyle='#785941'
+    g.beginPath();g.roundRect(left+1,rear+1,handheld.width*pixelsX-2,handheld.height*pixelsZ-2,8);g.fill()
+    g.restore()
     for(const [x,y,rx,ry] of [[485,130,150,67],[(lampBase[0]+2.20)/4.64*1000,(lampBase[2]+1.80)/1.64*480,55,58],[(drinkSurface[0]+2.20)/4.64*1000,(drinkSurface[2]+1.80)/1.64*480,47,42],[492,360,307,87]]){
       g.save();g.translate(x,y);g.scale(rx,ry)
       const shadow=g.createRadialGradient(0,0,.06,0,0,1)
@@ -330,6 +339,24 @@ export function makeAtlas (portrait) {
     g.font=(label.length>2?'bold 14px':'bold 20px')+' monospace'
     g.fillText(label,atlasX+5,atlasY+23,w-10)
   }
+  region(1472,1512,364,224,()=>{
+    g.fillStyle='#26312e';g.fillRect(0,0,364,224)
+    const lcd=g.createLinearGradient(0,20,40,203)
+    lcd.addColorStop(0,'#909f82');lcd.addColorStop(.12,'#abb99a');lcd.addColorStop(1,'#b6c3a4')
+    g.fillStyle=lcd;g.fillRect(24,20,316,175)
+    for(let y=31;y<190;y+=10)for(let x=32;x<333;x+=10){
+      g.fillStyle='#53674c0d';g.fillRect(x,y,8,8)
+    }
+    g.fillStyle='#344b38'
+    for(const [x,y] of [[7,11],[8,11],[9,11],[10,11],[10,10],[10,9],[10,8],[11,8],[12,8],[13,8]]){
+      g.fillRect(32+x*10,31+y*10,9,9)
+    }
+    g.fillRect(282,71,8,8)
+    const glass=g.createLinearGradient(0,105,364,35)
+    glass.addColorStop(0,'#eff8eb39');glass.addColorStop(.37,'#eff8eb18')
+    glass.addColorStop(.40,'#eff8eb06');glass.addColorStop(1,'#eff8eb00')
+    g.fillStyle=glass;g.fillRect(0,0,364,224)
+  })
   region(1070,1500,340,400,()=>{
     g.fillStyle='#ece3d3';g.fillRect(0,0,340,400)
     if(portrait){

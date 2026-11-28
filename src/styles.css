@@ -166,3 +166,23 @@ button:focus-visible, a:focus-visible { outline: 3px solid #f1b45a; outline-offs
   .detail__contact { grid-template-columns: 1fr }
   .contact figure { display: flex; align-items: center; gap: 12px }
 }
+
+.arcade {
+  width: min(420px, calc(100% - 24px)); max-height: 94dvh; padding: clamp(14px,4vw,24px);
+  color: var(--text); background: var(--panel); border: 1px solid var(--rule); border-radius: 18px;
+  box-shadow: 0 16px 60px #12201d55;
+}
+.arcade::backdrop { background: #18231f88; backdrop-filter: blur(4px) }
+.arcade header,.arcade-controls,.arcade-score { display:flex; justify-content:space-between; align-items:center; gap:8px }
+.arcade h2 { font-size: 23px }
+.arcade button { min-height: 40px; border: 1px solid var(--rule); border-radius: 9px; background: var(--inset); touch-action: manipulation }
+.arcade header button { width:40px; font-size:22px; border:0; background:transparent }
+.arcade-score { margin:8px 0; font: 13px ui-monospace,monospace }
+.arcade-board { overflow:hidden; touch-action:none; border:3px solid #414d41; border-radius:8px; background-color:#dbe1c8; background-image:radial-gradient(#a4b199 1px,transparent 1px); background-size:5% 7.1429% }
+.arcade-board svg { display:block; width:100% }
+.arcade p { margin:10px 0 16px; font-size:13px; color:var(--subtle) }
+.arcade-action { padding:0 12px }
+.arcade-pad { display:grid; grid-template-columns:repeat(3,40px); gap:3px }
+.arcade-pad button:first-child { grid-column:2 }
+.arcade-pad button:nth-child(2) { grid-column:1 }
+.arcade-pad button { font-size:19px }
