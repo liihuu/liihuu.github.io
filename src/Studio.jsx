@@ -14,6 +14,11 @@ const interactiveFaces=[['portrait',objects.portrait],['lampSwitch',{...lampSwit
 const HOME = { yaw: .48, pitch: .28 }
 const centre = [.05,1.85,-.46]
 const clamp = (v,min,max) => Math.min(max,Math.max(min,v))
+function smoothstep(lo,hi,value) {
+  const t=clamp((value-lo)/(hi-lo),0,1)
+  return t*t*(3-2*t)
+}
+
 const vertexSource = `
   attribute vec3 position, normal, color;
   attribute vec2 uv;
@@ -67,12 +72,16 @@ const fragmentSource = `
     }
     // Trace sunlight back to the opening and its two wooden crossbars.
     float travel = world.x+2.84;
-    vec2 sash = vec2(world.z+.32*travel, world.y+.48*travel);
-    vec2 aperture = smoothstep(vec2(-1.34,1.18),vec2(-1.20,1.30),sash) *
-      (1.-smoothstep(vec2(1.05,2.80),vec2(1.18,2.92),sash));
-    float sun = aperture.x*aperture.y*smoothstep(.015,.09,abs(sash.x+.08))*
-      smoothstep(.015,.09,abs(sash.y-2.24))*smoothstep(.0,.12,travel);
-    vec3 daylight = base*(vec3(.96,.98,1.)+sun*vec3(.31,.21,.085));
+    vec2 sash = vec2(world.z+.36*travel, world.y+.43*travel);
+    // The edges of the projected frame soften farther from the glass.
+    float blur=.035+.055*max(travel,0.);
+    vec2 edge=min(sash-vec2(-1.34,1.18),vec2(1.18,2.92)-sash);
+    float opening=smoothstep(-blur,blur,min(edge.x,edge.y));
+    float bar=min(abs(sash.x+.08),abs(sash.y-2.24));
+    float sun=opening*mix(.28,1.,smoothstep(.01,blur+.04,bar))*smoothstep(0.,.12,travel);
+    vec3 windowOffset=(world-vec3(-2.84,2.12,-.08))*vec3(.40,.59,.58);
+    float indirect=1./(1.+dot(windowOffset,windowOffset));
+    vec3 daylight=base*(vec3(.74,.78,.82)+indirect*vec3(.22,.21,.18)+sun*vec3(.46,.35,.20));
     float wall = 1.-smoothstep(.05,.25,abs(world.z+2.21));
     vec2 shadow=(world.xy-vec2(.14,1.92))/vec2(1.65,.82);
     daylight *= 1.-.24*wall*exp(-dot(shadow,shadow));
@@ -93,7 +102,8 @@ const fragmentSource = `
     vec3 lamplight=base*(vec3(.19,.25,.38)+moonlight*vec3(.19,.29,.48)+
       lampPower*(beam+.60*bounce)*vec3(1.25,.80,.34)+glow*vec3(.31,.57,.63)*screenPower);
     if(texcoord.y < -1.5) {
-      float fill=.78+.07*moonlight+.06*lampPower*bounce+.04*screenPower*glow;
+      vec3 fill=vec3(.23,.27,.34)+moonlight*vec3(.23,.30,.39)+
+        lampPower*bounce*vec3(.69,.42,.21)+screenPower*glow*vec3(.12,.16,.20);
       lamplight=base*fill*(1.-.24*wall*exp(-dot(shadow,shadow)));
     }
     bool bulb=length(radial)<${diffuserRadius} && abs(axial)<.002;
@@ -241,10 +251,15 @@ function softwareRenderer (canvas, vertices, atlas) {
         let r=1,g=1,b=1
         const litSurface=vertices[i+9]<0 || vertices[i+10]>.32
         if(litSurface){
-          const travel=wx+2.84, sz=wz+.32*travel, hy=wy+.48*travel
-          if(travel>0 && sz>-1.34 && sz<1.18 && hy>1.18 && hy<2.92 && Math.abs(sz+.08)>.05 && Math.abs(hy-2.24)>.05){
-            r=1.27;g=1.19;b=1.085
-          }
+          const travel=wx+2.84, sz=wz+.36*travel, hy=wy+.43*travel
+          const blur=.035+.055*Math.max(travel,0)
+          const edge=Math.min(sz+1.34,1.18-sz,hy-1.18,2.92-hy)
+          const bar=Math.min(Math.abs(sz+.08),Math.abs(hy-2.24))
+          const sun=smoothstep(-blur,blur,edge)*(.28+.72*smoothstep(.01,blur+.04,bar))*smoothstep(0,.12,travel)
+          const indirect=1/(1+(.40*travel)**2+(.59*(wy-2.12))**2+(.58*(wz+.08))**2)
+          r=.74+.22*indirect+.46*sun
+          g=.78+.21*indirect+.35*sun
+          b=.82+.18*indirect+.20*sun
         }
         if(litSurface && night){
           const lx=wx-lampLight[0],ly=wy-lampLight[1],lz=wz-lampLight[2]
@@ -256,8 +271,10 @@ function softwareRenderer (canvas, vertices, atlas) {
           const cool=screenPower/(1+1.4*((.69*(wx-.05))**2+(.94*(wy-2.12))**2+(.72*(wz+1.25))**2))
           const moon=.65/(1+(.64*(wx+2.84))**2+(.66*(wy-2.12))**2+(.54*(wz+.08))**2)
           if(vertices[i+10]<-1.5){
-            const fill=.78+.07*moon+.06*lampPower/(1+2.7*(lx*lx+ly*ly+lz*lz))+.04*cool
-            r+=(fill-r)*night;g+=(fill-g)*night;b+=(fill-b)*night
+            const bounce=lampPower/(1+2.7*(lx*lx+ly*ly+lz*lz))
+            r+=(.23+.23*moon+.69*bounce+.12*cool-r)*night
+            g+=(.27+.30*moon+.42*bounce+.16*cool-g)*night
+            b+=(.34+.39*moon+.21*bounce+.20*cool-b)*night
           }else{
             r+=(.19+.19*moon+1.25*warm+.31*cool-r)*night
             g+=(.25+.29*moon+.80*warm+.57*cool-g)*night
