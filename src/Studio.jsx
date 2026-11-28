@@ -10,7 +10,7 @@ import { applyTheme, getStoredTheme } from './themes'
 import { drinkSurface, objects, profile } from './studioObjects'
 import qrcode from './assets/qrcode.png'
 
-const interactiveFaces=[['contact',objects.contact],['lampSwitch',{...lampSwitch,label:'台灯电源开关'}],['monitorSwitch',objects.monitorSwitch]]
+const interactiveFaces=[['portrait',objects.portrait],['lampSwitch',{...lampSwitch,label:'台灯电源开关'}],['monitorSwitch',objects.monitorSwitch]]
 const HOME = { yaw: .48, pitch: .28 }
 const centre = [.05,1.85,-.46]
 const clamp = (v,min,max) => Math.min(max,Math.max(min,v))
@@ -30,7 +30,7 @@ const vertexSource = `
     gl_Position = vec4(v.xy*scale, -v.z/12., 1.);
     float light = .76 + .28*max(dot(normal,normalize(vec3(-.56,.83,.68))),0.);
     surfaceNormal=normal;
-    tint = color*light;
+    tint = color*(uv.y < -1.5 ? mix(.88,light,.18) : light);
     texcoord = uv;
   }`
 const fragmentSource = `
@@ -209,7 +209,8 @@ function softwareRenderer (canvas, vertices, atlas) {
       const bx=b[0]-a[0],by=b[1]-a[1],cx=c[0]-a[0],cy=c[1]-a[1], det=bx*cy-by*cx
       if(Math.abs(det)<.001)continue
       const light=.76+.28*Math.max(0,(-.56*vertices[i+3]+.83*vertices[i+4]+.68*vertices[i+5])/1.21)
-      const fill=[6,7,8].map(k=>vertices[i+k]*light*255)
+      const surfaceLight=vertices[i+10]<-1.5 ? .88+(light-.88)*.18 : light
+      const fill=[6,7,8].map(k=>vertices[i+k]*surfaceLight*255)
       const minX=Math.max(0,Math.floor(Math.min(a[0],b[0],c[0]))),maxX=Math.min(w-1,Math.ceil(Math.max(a[0],b[0],c[0])))
       const minY=Math.max(0,Math.floor(Math.min(a[1],b[1],c[1]))),maxY=Math.min(h-1,Math.ceil(Math.max(a[1],b[1],c[1])))
       for(let y=minY;y<=maxY;y++)for(let x=minX;x<=maxX;x++){
@@ -380,6 +381,7 @@ export default function Studio () {
   const steam=useRef(null)
   const mood=useRef(null)
   const clockHands=useRef(null)
+  const [portrait,setPortrait]=useState(undefined)
   const hitAreas=useRef({}), resetView=useRef(null)
   const activateObject=useRef(null)
   const [theme,setTheme]=useState(getStoredTheme)
@@ -402,8 +404,9 @@ export default function Studio () {
     changeLighting.current?.(next==='dark'?1:0)
   }
   useEffect(()=>{
+    if(portrait===undefined)return
     const parts=[]
-    const canvas=ref.current,model=studioModel(parts),atlas=makeAtlas()
+    const canvas=ref.current,model=studioModel(parts),atlas=makeAtlas(portrait)
     const gpu=gpuRenderer(canvas,model,atlas)
     const animateTyping=createTypingMotion(model,parts,part=>gpu?.update(part.start,model.subarray(part.start,part.end)),movePart)
     const target=gpu?canvas:fallback.current
@@ -446,6 +449,7 @@ export default function Studio () {
     function activate(part){
       if(!part || part.kind==='project' || part.kind==='lamp')return
       if(part.kind==='chairBase')part=parts.find(p=>p.kind==='chair')
+      if(part.kind==='portrait'){dialog.current.showModal();return}
       const kind=part.kind
       const Audio=window.AudioContext || window.webkitAudioContext
       if(Audio){
@@ -458,7 +462,6 @@ export default function Studio () {
         clearTimeout(windowEventTimer)
         windowEventTimer=setTimeout(refresh,3600)
       }
-      if(kind==='contact'){dialog.current.showModal();return}
       if(kind==='lampSwitch'){
         lampPower=1-lampPower
         hitAreas.current.lampSwitch.setAttribute('aria-pressed',String(Boolean(lampPower)))
@@ -594,7 +597,7 @@ export default function Studio () {
     }
     function release(){drag=null}
     function preventDragClick(e){
-      if(dragged && e.detail){e.preventDefault();e.stopPropagation()}
+      if(dragged && e.detail && (e.target===surface || e.target===canvas || e.target.closest('.object-hit'))){e.preventDefault();e.stopPropagation()}
       else if(e.detail && view && (e.target===canvas || e.target.closest('.object-hit'))){
         const hit=e.target.closest('.object-hit')
         if(hit && ['monitorSwitch','lampSwitch'].includes(hit.dataset.objectKey)){
@@ -639,7 +642,7 @@ export default function Studio () {
       clearTimeout(windowEventTimer)
       window.clearInterval(clockTimer)
     }
-  },[])
+  },[portrait])
   return <main className="studio-room" aria-label="liihuu 的三维工作室">
     <h1 className="sr-only">liihuu · 前端开发工程师 · KLineChart 作者</h1>
     <canvas className="room-canvas outline" ref={fallback} aria-hidden="true" />
@@ -654,7 +657,7 @@ export default function Studio () {
     </div>
     <div ref={mood} className="mood-indicator mood-indicator--hidden" aria-label="人物状态正常" aria-live="polite" />
     {interactiveFaces.map(([key,obj])=>
-      <button key={key} data-object-key={key} className={'object-hit'+(key==='monitorSwitch'?' monitor-switch-hit':'')} aria-label={obj.label} aria-pressed={key==='lampSwitch'||key==='monitorSwitch'?true:undefined} aria-haspopup={key==='contact'?'dialog':undefined}
+      <button key={key} data-object-key={key} className={'object-hit'+(key==='monitorSwitch'?' monitor-switch-hit':'')} aria-label={obj.label} aria-pressed={key==='portrait'?undefined:true} aria-haspopup={key==='portrait'?'dialog':undefined}
         ref={el=>{hitAreas.current[key]=el}} onClick={()=>activateObject.current?.(key)} />
     )}
     <ThemeSwitcher theme={theme} onChange={switchScene} />
@@ -669,20 +672,25 @@ export default function Studio () {
       </span>
       <button type="button" onClick={handleViewReset} aria-label="复位视角"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5v5h5M4.5 9.5A8 8 0 1 1 5 16"/></svg></button>
     </div>
-    <dialog ref={dialog} className="detail contact" aria-labelledby="panel-title"
+    <dialog ref={dialog} className="detail contact" aria-labelledby="panel-title" onClose={()=>hitAreas.current.portrait?.focus({preventScroll:true})}
       onClick={e=>{if(e.target===dialog.current)dialog.current.close()}}>
       <article>
-        <button className="close" autoFocus aria-label="关闭详情" onClick={()=>dialog.current.close()}>×</button>
+        <button type="button" className="close" autoFocus aria-label="关闭个人名片" onClick={()=>dialog.current.close()}>
+          <svg aria-hidden="true" viewBox="0 0 20 20"><path d="m5 5 10 10M15 5 5 15"/></svg>
+        </button>
         <div className="detail__main">
           <div className="detail__identity">
-            <img className="avatar" src="/avatar.jpg" alt="liihuu 头像" />
+            <img className="avatar" src="/avatar.jpg" onLoad={e=>setPortrait(e.currentTarget)} onError={()=>setPortrait(null)} alt="liihuu 头像" />
             <div><h2 id="panel-title">{profile.name}</h2><p className="role">{profile.role}</p></div>
           </div>
-          <p className="bio">{profile.bio}<br />开源项目 <a href={profile.project} target="_blank" rel="noreferrer">KLineChart</a> 的作者。</p>
+          <p className="bio">{profile.bio}</p>
+          <p className="project-credit">开源项目 <a href={profile.project} target="_blank" rel="noreferrer">KLineChart</a> 作者</p>
         </div>
         <div className="detail__contact">
-          <a className="contact-link" href={'mailto:'+profile.email}><span>邮箱</span>{profile.email}<b>›</b></a>
-          <a className="contact-link" href={profile.github} target="_blank" rel="noreferrer"><span>GitHub</span>@liihuu<b>›</b></a>
+          <div className="contact-links">
+            <a className="contact-link" href={'mailto:'+profile.email}><small>邮箱</small><span>{profile.email}</span></a>
+            <a className="contact-link" href={profile.github} target="_blank" rel="noreferrer"><small>GitHub</small><span>{profile.github}</span></a>
+          </div>
           <figure><img src={qrcode} width="145" height="145" alt="微信二维码" /><figcaption>微信扫一扫，加我聊聊</figcaption></figure>
         </div>
       </article>

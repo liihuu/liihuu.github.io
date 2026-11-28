@@ -95,18 +95,27 @@ export function studioModel (parts=[]) {
     }
   }
   const uv = (x,y,w,h) => [[x,y+h],[x+w,y+h],[x+w,y],[x,y]].map(p=>p.map(n=>n/2048))
-  const wood='#bb8157', edge='#98613f', baseboard='#a4a79b', charcoal='#313d43', cream='#f0dbc1'
+  const wood='#bb8157', edge='#98613f', baseboard='#bcb7aa', charcoal='#313d43', cream='#f0dbc1'
   // Continue the floor and walls past the camera so the viewport is inside the room.
   for (let ix=0; ix<4; ix++) for (let iz=0; iz<4; iz++) {
     const x=-3+6*ix, z=-2.25+4.5*iz
     quad([x,.03,z+4.5],[x+6,.03,z+4.5],[x+6,.03,z],[x,.03,z],'#ffffff',uv(0,700,1000,760))
   }
-  // Negative UVs select untextured materials. Mark plaster in the second component.
-  const plasterUV=Array(4).fill([-1,-2])
-  box(8.9,6,-2.28,24,12,.13,'#bccac2',plasterUV)
-  box(-3.04,6,9,.13,12,23,'#e1d9ca',plasterUV)
-  box(8.9,.15,-2.18,24,.22,.10,baseboard)
-  box(-2.94,.15,9,.10,.22,23,baseboard)
+  // Negative UVs select untextured materials. The second component selects the neutral lighting for wall finishes.
+  const plasterColor='#d7d4c9'
+  const wallFinishUV=Array(4).fill([-1,-2])
+  box(8.9,6,-2.28,24,12,.13,plasterColor,wallFinishUV)
+  box(-3.04,6,9,.13,12,23,plasterColor,wallFinishUV)
+  // Sweep one profile around the inside corner. Both runs share their mitre vertices.
+  const wallX=-3.04+.13/2, wallZ=-2.28+.13/2
+  const trimProfile=[[.03,.075],[.24,.075],[.255,.06],[.255,0]]
+  for(let i=1;i<trimProfile.length;i++){
+    const [low,depth]=trimProfile[i-1], [high,nextDepth]=trimProfile[i]
+    const corner=[wallX+depth,low,wallZ+depth]
+    const nextCorner=[wallX+nextDepth,high,wallZ+nextDepth]
+    quad(corner,[20.9,low,corner[2]],[20.9,high,nextCorner[2]],nextCorner,baseboard,wallFinishUV)
+    quad([corner[0],low,20.5],corner,nextCorner,[nextCorner[0],high,20.5],baseboard,wallFinishUV)
+  }
 
   function surface(key, texture) {
     const {x,y,z,width,height}=objects[key]
@@ -304,6 +313,28 @@ export function studioModel (parts=[]) {
   const power=objects.monitorSwitch
   box(power.x,power.y,power.z-.005,.104,.022,.012,'#222c30')
   box(power.x,power.y+.001,power.z,.091,.015,.008,'#4a5557')
+  part('portrait')
+  const portrait=objects.portrait
+  const rim=.0136
+  const halfW=portrait.width/2+rim,halfH=portrait.height/2+rim
+  const framePoint=(x,y,depth=0)=>[portrait.x+x,portrait.y+y,portrait.z-y*portrait.rake-depth]
+  const corners=[[-halfW,-halfH],[halfW,-halfH],[halfW,halfH],[-halfW,halfH]]
+  const front=corners.map(([x,y])=>framePoint(x,y,.0016))
+  const back=corners.map(([x,y])=>framePoint(x,y,.0232))
+  quad(...front,'#ad8864')
+  quad(...back.slice().reverse(),'#725940')
+  for(let i=0;i<4;i++){
+    const j=(i+1)%4
+    quad(front[i],back[i],back[j],front[j],'#8d7056')
+  }
+  quad(...corners.map(([x,y])=>framePoint(x-Math.sign(x)*rim,y-Math.sign(y)*rim)),
+    '#ffffff',uv(1070,1500,340,400))
+  // A hinged rear stay and the lower rail form a stable triangle on the desktop.
+  for(const dx of [-.0448,.0448]){
+    tube(framePoint(dx,.052,.0232),[portrait.x+dx,1.3024,portrait.z-.1312],.0064,.0064,'#847561')
+  }
+  tube([portrait.x-.0448,1.3024,portrait.z-.1312],[portrait.x+.0448,1.3024,portrait.z-.1312],.0064,.0064,'#847561')
+
   part('keyboard')
   const pitch=.099,keyboardLeft=-1.23
   shell(keyboardLeft+9.2*pitch,-.542,[[1.306,1.88,.652,.026],[1.337,1.88,.652,.026]],charcoal)
@@ -382,26 +413,6 @@ export function studioModel (parts=[]) {
   }
   for(let i=0;i<12;i++){
     tube(handlePoint(i*Math.PI/12),handlePoint((i+1)*Math.PI/12),.027,.027,'#e0ba83')
-  }
-  part('contact')
-  const card=objects.contact
-  // A single maple wedge, with a sloping face and a narrow planed top.
-  const low=card.y-card.height/2,high=card.y+card.height/2
-  const toe=card.z+card.height*card.rake/2,heel=toe-.205
-  const crest=card.z-card.height*card.rake/2
-  const section=[[low,toe],[high,crest],[high+.005,crest-.008],
-    [high+.005,heel+.012],[high-.006,heel],[low,heel],[low-.006,heel+.007],[low-.006,toe-.008]]
-  const left=card.x-card.width/2,right=card.x+card.width/2
-  for(let i=0;i<section.length;i++){
-    const [y,z]=section[i],[nextY,nextZ]=section[(i+1)%section.length]
-    quad([left,y,z],[right,y,z],[right,nextY,nextZ],[left,nextY,nextZ],
-      '#c89c70',i===0?uv(1060,1490,900,240):null)
-  }
-  for(const x of [left,right]){
-    for(let i=1;i<section.length-1;i++){
-      const face=[section[0],section[i],section[i+1]].map(([y,z])=>[x,y,z])
-      tri(x===left?face:face.reverse(),'#b18a63')
-    }
   }
   part('lamp')
   buildTaskLamp({tri,tube,part})

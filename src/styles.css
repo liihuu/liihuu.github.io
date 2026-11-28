@@ -109,45 +109,54 @@ button:focus-visible, a:focus-visible { outline: 3px solid #f1b45a; outline-offs
 }
 .close:hover { background: var(--inset); color: var(--accent) }
 .detail {
-  width: min(640px, calc(100% - 32px)); max-width: none; max-height: 89dvh; padding: 0; overflow: auto;
+  --intro-bg: #faf8f2;
+  --contact-bg: #eae6db;
+  width: min(460px, calc(100% - 32px)); max-width: none; max-height: 89dvh; padding: 0; overflow: auto;
   border: 1px solid var(--rule); border-radius: 18px; background: var(--panel); color: var(--text);
   box-shadow: 0 20px 70px #0d211b55;
 }
+[data-theme="dark"] .detail {
+  --intro-bg: #343532;
+  --contact-bg: #292b28;
+}
 .detail[open] { animation: detail-enter .24s cubic-bezier(.22,.8,.28,1) both }
-.detail::backdrop { background: #10251e99; backdrop-filter: blur(6px) saturate(.8) }
+.detail::backdrop { background: #16201d70; backdrop-filter: blur(4px) }
 .detail[open]::backdrop { animation: detail-backdrop .24s ease-out both }
 @keyframes detail-enter { from { opacity: 0; transform: translateY(10px) scale(.985) } to { opacity: 1; transform: translateY(0) scale(1) } }
 @keyframes detail-backdrop { from { opacity: 0 } to { opacity: 1 } }
 @media (prefers-reduced-motion: reduce) {
   .detail[open], .detail[open]::backdrop { animation: none }
 }
-.detail article { position: relative; display: grid; grid-template-columns: 1.1fr 1fr }
-.detail__main, .detail__contact { padding: 46px 30px 32px }
-.detail__main { align-content: center }
-.detail__contact { background: var(--inset); border-left: 1px solid var(--rule) }
-.detail__identity { display: flex; align-items: center; gap: 14px; margin-bottom: 24px }
-.detail h2 { margin: 0 0 5px; font-size: 34px; font-weight: 600; line-height: 1.1; letter-spacing: -.04em }
-.detail .role, .contact figcaption { margin: 0; color: var(--subtle); font-size: 12px }
-.avatar { width: 56px; height: 56px; border-radius: 50%; border: 1px solid var(--rule); object-fit: cover }
-.detail .bio { margin: 0; color: var(--subtle); font-size: 14px; line-height: 1.95 }
-.detail .bio a, .contact-link:hover { color: var(--accent) }
+.detail article { position: relative }
+.detail__main { padding: 30px 32px 24px; background: var(--intro-bg) }
+.detail__identity { display: flex; align-items: center; gap: 16px; padding-right: 32px }
+.avatar { width: 58px; height: 58px; object-fit: cover; border: 1px solid var(--rule); border-radius: 16px }
+.detail h2 { font-size: 32px; font-weight: 600; line-height: 1.12; letter-spacing: -.045em }
+.detail .role { margin: 4px 0 0; font-size: 13px; color: var(--subtle) }
+.detail .bio { margin: 18px 0 4px; font-size: 14px; line-height: 1.8 }
+.project-credit { margin: 0; font-size: 13px; line-height: 32px }
+.project-credit a { color: var(--accent); text-decoration-thickness: 1px }
 .close {
-  position: absolute; z-index: 2; top: 5px; right: 5px; width: 40px; height: 40px;
-  background: transparent; color: var(--subtle); border: 0; border-radius: 50%; font-size: 22px;
+  position: absolute; top: 9px; right: 9px; display: grid; place-items: center; width: 44px; height: 44px;
+  background: transparent; color: var(--subtle); border: 0; border-radius: 50%;
 }
-.contact-link {
-  display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 5px;
-  min-height: 44px; border-bottom: 1px solid var(--rule); font-size: 13px; text-decoration: none;
+.close svg { width: 17px; height: 17px; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round }
+.detail__contact {
+  display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 22px;
+  padding: 20px 32px 24px; background: var(--contact-bg); border-top: 1px solid var(--rule);
 }
-.contact-link span { color: var(--subtle); font-size: 11px }
-.contact-link b { color: var(--accent); font-size: 18px; font-weight: 400 }
-.contact figure { margin: 22px 0 0 }
-.contact figure img { display: block; width: 104px; height: 104px; margin-bottom: 9px; border: 5px solid white; border-radius: 5px }
-@media (max-width: 560px) {
-  .detail article { display: block }
-  .detail__main, .detail__contact { padding: 26px }
-  .detail__identity { margin-bottom: 18px }
-  .detail__contact { border-left: 0; border-top: 1px solid var(--rule); padding-top: 12px }
-  .contact figure { display: flex; align-items: center; gap: 14px; margin-top: 18px }
-  .contact figure img { margin: 0 }
+.contact-link { display: grid; gap: 3px; align-content: center; min-height: 53px; font-size: 14px; text-decoration: none; overflow-wrap: anywhere }
+.contact-link + .contact-link { margin-top: 4px; border-top: 1px solid var(--rule) }
+.contact-link small, .contact figcaption { color: var(--subtle); font-size: 12px }
+.contact-link:hover span { color: var(--accent); text-decoration: underline }
+.contact figure { display: grid; justify-items: center; gap: 7px }
+.contact figure img { display: block; width: 116px; height: 116px; border: 7px solid white; border-radius: 7px; background: white }
+@media (max-width: 410px) {
+  .detail__main { padding: 24px 20px 16px }
+  .detail__contact { padding: 16px 20px; gap: 12px }
+  .contact figure img { width: 100px; height: 100px }
+}
+@media (max-width: 340px) {
+  .detail__contact { grid-template-columns: 1fr }
+  .contact figure { display: flex; align-items: center; gap: 12px }
 }
