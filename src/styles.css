@@ -63,27 +63,51 @@ button:focus-visible, a:focus-visible { outline: 3px solid #f1b45a; outline-offs
 }
 .theme-toggle, .view-controls {
   position: absolute; color: var(--text); background: var(--control);
-  border: 1px solid var(--rule); box-shadow: 0 3px 14px #17231e22;
-  backdrop-filter: blur(10px);
+  border: 1px solid var(--rule); border-radius: 999px;
+  box-shadow: inset 0 1px 0 #ffffff25, 0 2px 5px #19221d18, 0 6px 20px #19221d12;
+  backdrop-filter: blur(12px);
+}
+.theme-toggle svg, .view-controls svg {
+  display: block; width: 17px; height: 17px; fill: none; stroke: currentColor;
+  stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round;
 }
 .theme-toggle {
   top: max(var(--edge),env(safe-area-inset-top)); right: max(var(--edge),env(safe-area-inset-right));
-  width: 44px; height: 44px; padding: 0; border-radius: 50%; display: grid; place-items: center;
+  --toggle-step: 26px;
+  --toggle-gap: 2px;
+  padding: 2px; touch-action: manipulation;
 }
-.theme-toggle__icon, .theme-toggle svg { display: block; width: 18px; height: 18px }
+.theme-toggle::after {
+  content: ''; position: absolute; inset: -8px 0; border-radius: inherit;
+}
+.theme-toggle__icon { position: relative; display: grid; grid-template-columns: repeat(2,var(--toggle-step)); gap: var(--toggle-gap); place-items: center; height: var(--toggle-step) }
+.theme-toggle__icon::before {
+  content: ''; position: absolute; inset: 0 auto 0 0; width: var(--toggle-step); border-radius: 50%;
+  background: var(--panel); box-shadow: inset 0 0 0 1px var(--rule), 0 1px 3px #14251c26;
+  transition: transform .32s cubic-bezier(.2,.78,.24,1);
+}
+.theme-toggle[aria-checked="true"] .theme-toggle__icon::before { transform: translateX(calc(var(--toggle-step) + var(--toggle-gap))) }
+.theme-toggle svg { position: relative; width: 15px; height: 15px; color: var(--subtle) }
+.theme-toggle[aria-checked="false"] svg:first-child,
+.theme-toggle[aria-checked="true"] svg:last-child { color: var(--accent); stroke-width: 2 }
+@media (prefers-reduced-motion: reduce) {
+  .theme-toggle__icon::before { transition: none }
+}
 .view-controls {
   left: 50%; bottom: max(var(--edge),env(safe-area-inset-bottom)); transform: translateX(-50%);
-  display: flex; align-items: center; gap: 14px; padding-left: 18px; border-radius: 24px;
-  white-space: nowrap; font-size: 12px; letter-spacing: .04em;
+  display: flex; align-items: center; gap: clamp(9px,2vw,16px); padding-left: 16px;
+  white-space: nowrap; font-size: 12px; line-height: 1.4; letter-spacing: .025em;
 }
+.view-hint { display: inline-flex; align-items: center; gap: 5px }
+.view-hint svg { width: 15px; height: 15px; color: var(--subtle) }
 .view-controls button {
   position: relative; display: grid; place-items: center; width: 44px; height: 44px;
-  padding: 0; border: 0; border-radius: 50%; background: transparent; font-size: 20px;
+  padding: 0; border: 0; border-radius: 50%; background: transparent; touch-action: manipulation;
 }
 .view-controls button::before {
-  content: ''; position: absolute; left: -1px; width: 1px; height: 16px; background: var(--rule);
+  content: ''; position: absolute; left: 0; width: 1px; height: 16px; background: var(--rule);
 }
-.theme-toggle:hover, .view-controls button:hover, .close:hover { background: var(--inset); color: var(--accent) }
+.close:hover { background: var(--inset); color: var(--accent) }
 .detail {
   width: min(640px, calc(100% - 32px)); max-width: none; max-height: 89dvh; padding: 0; overflow: auto;
   border: 1px solid var(--rule); border-radius: 18px; background: var(--panel); color: var(--text);

@@ -384,6 +384,18 @@ export default function Studio () {
   const activateObject=useRef(null)
   const [theme,setTheme]=useState(getStoredTheme)
   const changeLighting=useRef(null)
+  function handleViewReset(event){
+    resetView.current?.()
+    const icon=event.currentTarget.firstElementChild
+    for(const animation of icon.getAnimations())animation.cancel()
+    const reduceMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    icon.animate(reduceMotion ? [{opacity:.55},{opacity:1}] : [
+      {transform:'rotate(0) scale(1)'},
+      {transform:'rotate(-75deg) scale(.86)',offset:.32},
+      {transform:'rotate(-365deg) scale(1.05)',offset:.88},
+      {transform:'rotate(-360deg) scale(1)'}
+    ],{duration:reduceMotion?160:460,easing:'ease-out'})
+  }
   function switchScene(next){
     applyTheme(next)
     setTheme(next)
@@ -647,8 +659,15 @@ export default function Studio () {
     )}
     <ThemeSwitcher theme={theme} onChange={switchScene} />
     <div className="view-controls">
-      <span>拖动环顾 · 点击物件探索</span>
-      <button type="button" onClick={()=>resetView.current?.()} aria-label="复位视角" title="复位视角"><span aria-hidden="true">⟲</span></button>
+      <span className="view-hint">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18M7 8l-4 4 4 4m10-8 4 4-4 4"/></svg>
+        拖动环顾
+      </span>
+      <span className="view-hint">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 3 13 9-6 1.5L9 19Z"/></svg>
+        点击物件探索
+      </span>
+      <button type="button" onClick={handleViewReset} aria-label="复位视角"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5v5h5M4.5 9.5A8 8 0 1 1 5 16"/></svg></button>
     </div>
     <dialog ref={dialog} className="detail contact" aria-labelledby="panel-title"
       onClick={e=>{if(e.target===dialog.current)dialog.current.close()}}>
