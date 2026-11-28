@@ -285,11 +285,20 @@ export function studioModel (parts=[]) {
       [pullY+.016,.258,.028,.009]],charcoal)
   }
   part('project')
-  box(.05,1.32,-1.27,.72,.055,.34,charcoal)
-  box(.05,1.55,-1.46,.105,.43,.10,charcoal)
-  box(.05,1.76,-1.45,.34,.055,.10,'#3e4a4f')
-  // One continuous slim enclosure keeps the panel seated in a believable body.
-  shell(.05,-1.43,[[1.39,3.13,.085,.028],[1.425,3.235,.110,.040],[2.775,3.235,.110,.040],[2.80,3.13,.085,.028]],charcoal)
+  // Cast foot, brushed upright and tilt bearing behind the display.
+  shell(.05,-1.43,[[1.306,.78,.44,.074],[1.319,.81,.46,.08],
+    [1.336,.79,.44,.076],[1.35,.70,.38,.067]],'#677276')
+  shell(.05,-1.52,[[1.348,.17,.12,.038],[1.74,.15,.10,.033],
+    [1.80,.18,.11,.035]],'#778185')
+  tube([-.09,1.77,-1.54],[.19,1.77,-1.54],.075,.075,'#41494d')
+  // The deeper rear cover tapers into a narrow metal perimeter and glass rebate.
+  shell(.05,-1.47,[[1.39,3.12,.075,.029],[1.42,3.23,.13,.045],
+    [2.775,3.23,.13,.045],[2.80,3.15,.082,.035]],'#363e42')
+  shell(.05,-1.389,[[1.39,3.15,.063,.024],[1.408,3.225,.072,.026],
+    [2.772,3.225,.072,.026],[2.79,3.17,.064,.025]],'#677074')
+  box(.05,2.098,-1.352,3.172,1.326,.012,'#191f23')
+  for(let slot=0;slot<26;slot++)
+    box(-.82+slot*.068,2.71,-1.537,.043,.035,.005,'#22292d')
   surface('project',[0,0,1024,440])
   part('monitorSwitch')
   const power=objects.monitorSwitch

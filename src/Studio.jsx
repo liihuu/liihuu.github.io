@@ -17,7 +17,7 @@ const clamp = (v,min,max) => Math.min(max,Math.max(min,v))
 const vertexSource = `
   attribute vec3 position, normal, color;
   attribute vec2 uv;
-  uniform mat3 camera;
+  uniform mediump mat3 camera;
   uniform vec2 scale;
   varying vec3 world;
   varying vec3 tint;
@@ -38,6 +38,7 @@ const fragmentSource = `
   uniform sampler2D atlas;
   uniform sampler2D sky;
   uniform sampler2D editor;
+  uniform mediump mat3 camera;
   uniform float night;
   uniform float lampPower;
   uniform float screenPower;
@@ -56,7 +57,12 @@ const fragmentSource = `
     }
     if(screen) {
       base=texture2D(editor,texcoord*vec2(2.,4.)).rgb;
-      gl_FragColor=vec4(base*(1.+.16*night)*screenPower,1.);
+      // A matte panel catches a broad wash from the window even in standby.
+      float u=texcoord.x*2., v=texcoord.y*(2048./440.);
+      float wash=clamp(.68-u+.24*(1.-v)+.35*camera[0].z,0.,1.);
+      float glass=.016+(.014+.059*(1.-night))*wash*wash;
+      vec3 emission=base*(.95-.10*(1.-camera[2].z)) * screenPower;
+      gl_FragColor=vec4(emission+glass*vec3(.83,.92,1.),1.);
       return;
     }
     // Trace sunlight back to the opening and its two wooden crossbars.
@@ -267,7 +273,18 @@ function softwareRenderer (canvas, vertices, atlas) {
             continue
           }
         }
-        if(vertices[i+9]>=0 && vertices[i+9]<.51 && vertices[i+10]<.22){r*=screenPower;g*=screenPower;b*=screenPower}
+        if(source===editorPixels){
+          const panelX=(wx-objects.project.x)/objects.project.width+.5
+          const panelY=(wy-objects.project.y)/objects.project.height+.5
+          const wash=clamp(.68-panelX+.24*panelY+.35*matrix[2],0,1)
+          const glass=255*(.016+(.014+.059*(1-night))*wash*wash)
+          const emission=(.95-.10*(1-matrix[8]))*screenPower
+          image.data[k*4]=source[offset]*emission+.83*glass
+          image.data[k*4+1]=source[offset+1]*emission+.92*glass
+          image.data[k*4+2]=source[offset+2]*emission+glass
+          image.data[k*4+3]=255
+          continue
+        }
         if(wy<.031){
           const desk=((wx-.12)/2.3)**2+((wz+.98)/.88)**2
           const chair=((wx+.68)/.59)**2+((wz-.77)/.52)**2

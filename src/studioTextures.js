@@ -39,7 +39,7 @@ const completedAt=chartSteps.map(step=>editorSource.indexOf(step)+step.length)
 export function chartStage(count){
   return completedAt.filter(end=>count>=end).length
 }
-const firstTypedCharacter=editorSource.indexOf('chart.setSymbol')
+const firstTypedCharacter=editorSource.indexOf('chart.createIndicator')
 const strokes=[]
 let elapsed=200
 const shifted={'_':'-','(':'9',')':'0','{':'[','}':']',':':';','>':'.','?':'/','!':'1','"':"'",' ':'','\n':'Enter'}
@@ -86,7 +86,7 @@ export function drawEditorCode(g,count){
   const lines=editorSource.slice(0,count).split('\n')
   // Wrap at token boundaries so the larger type fits beside the live chart.
   const rows=[]
-  g.font='17px Menlo, Consolas, monospace'
+  g.font='14px Menlo, Consolas, monospace'
   for(const [index,line] of lines.entries()){
     let row={number:index+1,tokens:[],width:0}
     rows.push(row)
@@ -100,21 +100,21 @@ export function drawEditorCode(g,count){
       row.width+=width
     }
   }
-  const visible=rows.slice(-12)
+  const visible=rows.slice(-16)
   rect(128,85,337,329,'#1e1e1e')
-  rect(128,85+(visible.length-1)*27,337,26,'#282828')
+  rect(128,85+(visible.length-1)*20,337,20,'#282828')
   visible.forEach(({number,tokens},row)=>{
-    const y=105+row*27
+    const y=100+row*20
     if(number)label(String(number),131,y,13,'#a5abb0',true)
     let x=160
     for(const {token,width} of tokens){
       const color=token.startsWith("'")?'#e0aa8e':/^(import|from|const|if|throw|true|false)$/.test(token)?'#dfaad9':
         /^(init|Error|setSymbol|setPeriod|setDataLoader|callback|createIndicator)$/.test(token)?'#ece5ad':
         /^\d+$/.test(token)?'#c8deb8':'#b2dfff'
-      label(token,x,y,17,color,true)
+      label(token,x,y,14,color,true)
       x+=width
     }
-    if(row===visible.length-1)rect(x+1,y-14,2,18,'#eeeeee')
+    if(row===visible.length-1)rect(x+1,y-12,1.5,15,'#eeeeee')
   })
 
   rect(190,418,275,22,'#007acc')
@@ -131,7 +131,7 @@ export function drawScreen (g) {
     g.beginPath();g.arc(15+15*i,15,4,0,2*Math.PI);g.fill()
   }
   g.textAlign='center'
-  label('KLineChart',512,20,13,'#d7dce1')
+  label('chart.ts — KLineChart',512,20,13,'#d7dce1')
   g.textAlign='left'
   // The left split uses the compact layout of VS Code's Dark+ theme.
   rect(0,31,465,387,'#1e1e1e')
@@ -178,11 +178,11 @@ export function drawScreen (g) {
 
 export function drawChartPreview(g,stage,time=0){
   const {rect,label}=screenBrush(g)
-  const up='#168476',down='#be5558',ink='#283742',muted='#596a77'
-  rect(465,31,559,387,'#eef2f3')
-  rect(465,31,559,31,'#dbe3e6')
-  label('图表预览',481,53,16,ink)
-  if(stage>=2)label('15 分钟 K 线',481,86,17,ink)
+  const up='#55b8a7',down='#da7a81',ink='#d7e0e8',muted='#92a1b2'
+  rect(465,31,559,387,'#17202b')
+  rect(465,31,559,31,'#2b333d')
+  label('本地预览   /   localhost:5173',481,52,13,ink)
+  if(stage>=2)label('DEMO   ·   15 分钟',481,84,16,ink)
   if(stage<3){
     const angle=time*Math.PI*2/1000
     g.save()
@@ -219,11 +219,11 @@ export function drawChartPreview(g,stage,time=0){
   label(['O','H','L','C'].map((key,i)=>key+' '+[last.open,last.high,last.low,last.close][i].toFixed(2)).join('   '),481,105,11,muted,true)
   for(let i=0;i<=4;i++){
     const value=low+(high-low)*i/4
-    rect(left,py(value),right-left,1,'#d3dbdf')
+    rect(left,py(value),right-left,1,'#303b48')
     label(value.toFixed(2),964,py(value)+5,14,muted,true)
   }
   for(let i=0;i<bars.length;i+=12){
-    rect(px(i),top,1,273,'#dae1e4')
+    rect(px(i),top,1,273,'#283440')
     label(String(8+i/4).padStart(2,'0')+':00',Math.max(left,px(i)-15),405,14,muted,true)
   }
   const maxVolume=Math.max(...bars.map(b=>b.volume))
@@ -234,6 +234,14 @@ export function drawChartPreview(g,stage,time=0){
     const height=bar.volume/maxVolume*40
     if(stage===5)rect(px(i)-2.6,385-height,5.2,height,color)
   })
+  const marker=last.close>=last.open?up:down
+  const level=py(last.close)
+  g.save()
+  g.strokeStyle=marker;g.globalAlpha=.55;g.setLineDash([3,4])
+  g.beginPath();g.moveTo(left,level);g.lineTo(right,level);g.stroke()
+  g.restore()
+  rect(right,level-8,62,16,marker)
+  label(last.close.toFixed(2),right+5,level+4,12,'#111a21',true)
   if(stage<4)return
   g.beginPath()
   for(let i=4;i<bars.length;i++){
@@ -244,7 +252,7 @@ export function drawChartPreview(g,stage,time=0){
   g.strokeStyle='#bb8439';g.lineWidth=1.6;g.stroke()
   label('MA 5',right-37,86,11,'#986723',true)
   if(stage<5)return
-  rect(468,322,556,1,'#ccd5d9')
+  rect(468,322,556,1,'#374451')
   label('VOL',left,339,11,muted,true)
 }
 
