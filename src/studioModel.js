@@ -1,3 +1,4 @@
+import { buildFloorObjects } from './floorObjects'
 import { keyboardKeys } from './keyboardLayout'
 import { buildDeveloper } from './developerFigure'
 import { buildTaskLamp } from './taskLamp'
@@ -461,6 +462,7 @@ export function studioModel (parts=[]) {
   part('lamp')
   buildTaskLamp({tri,tube,part})
 
+  buildFloorObjects({part,tri})
   part('chairBase')
   // The seated figure faces -Z, with elbows bent toward the keyboard.
   const px=-.68, pz=.77

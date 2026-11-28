@@ -1,3 +1,4 @@
+import { floorObjects, createFloorMotion } from './floorObjects'
 import React, { useEffect, useRef, useState } from 'react'
 import { diffuserRadius, lampAxis, lampLight, lampSwitch } from './taskLamp'
 import { clockCenter, studioModel } from './studioModel'
@@ -11,7 +12,7 @@ import { applyTheme, getStoredTheme } from './themes'
 import { drinkSurface, objects, profile } from './studioObjects'
 import qrcode from './assets/qrcode.png'
 
-const interactiveFaces=[['handheld',objects.handheld],['portrait',objects.portrait],['lampSwitch',{...lampSwitch,label:'台灯电源开关'}],['monitorSwitch',objects.monitorSwitch],
+const interactiveFaces=[...Object.entries(floorObjects),['handheld',objects.handheld],['portrait',objects.portrait],['lampSwitch',{...lampSwitch,label:'台灯电源开关'}],['monitorSwitch',objects.monitorSwitch],
   ['clock',{label:'敲响挂钟',x:clockCenter[0],y:clockCenter[1],z:clockCenter[2]+.05,width:.52,height:.52}],
   ['cup',{label:'轻碰咖啡杯',x:drinkSurface[0],y:1.44,z:drinkSurface[2]+.1,width:.26,height:.26}],
   ['drawer',{label:'开合底层抽屉',x:1.82,y:.28,z:-.26,width:.76,height:.3}],
@@ -52,6 +53,7 @@ const fragmentSource = `
   uniform sampler2D editor;
   uniform mediump mat3 camera;
   uniform float night;
+  uniform vec2 ballCenter;
   uniform float lampPower;
   uniform float screenPower;
   varying vec3 world;
@@ -62,6 +64,7 @@ const fragmentSource = `
     bool outside = texcoord.x > .52 && texcoord.y >= 0. && texcoord.y < .32;
     bool screen = texcoord.x >= 0. && texcoord.x < .51 && texcoord.y < .22;
     vec3 base = texcoord.x < 0. ? tint : texture2D(atlas,texcoord).rgb;
+    if(texcoord.x>.71 && texcoord.y>.86)base*=.67+.40*max(dot(surfaceNormal,normalize(vec3(-.56,.83,.68))),0.);
     if(outside) {
       vec2 uv=(texcoord*2048.-vec2(1080.,0.))/vec2(940.,640.);
       gl_FragColor=texture2D(sky,uv);
@@ -132,6 +135,8 @@ const fragmentSource = `
     if (world.y < .031) {
       vec2 desk = (world.xz - vec2(.12,-.98)) / vec2(2.3,.88);
       vec2 chair = (world.xz - vec2(-.68,.77)) / vec2(.59,.52);
+      vec2 ball=(world.xz-ballCenter)/vec2(.19,.17);
+      shaded *= 1.-.38*exp(-dot(ball,ball)*1.7);
       shaded *= 1. - .23*exp(-dot(desk,desk)) - .30*exp(-dot(chair,chair));
     }
     gl_FragColor=vec4(shaded,1.);
@@ -181,11 +186,11 @@ function gpuRenderer (canvas, vertices, atlas) {
   gl.uniform1i(gl.getUniformLocation(program,'editor'),2)
   gl.activeTexture(gl.TEXTURE1)
   gl.enable(gl.DEPTH_TEST)
-  const uniforms=Object.fromEntries(['camera','scale','night','lampPower','screenPower'].map(k=>[k,gl.getUniformLocation(program,k)]))
+  const uniforms=Object.fromEntries(['camera','scale','night','lampPower','screenPower','ballCenter'].map(k=>[k,gl.getUniformLocation(program,k)]))
   return {
     screenScale,
     update(start,data){gl.bufferSubData(gl.ARRAY_BUFFER,start*4,data)},
-    draw (matrix,sx,sy,night,editor,lampPower,screenPower,skyEvent) {
+    draw (matrix,sx,sy,night,editor,lampPower,screenPower,skyEvent,floor) {
       if(editor){
         gl.activeTexture(gl.TEXTURE2)
         gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,editor)
@@ -198,6 +203,7 @@ function gpuRenderer (canvas, vertices, atlas) {
       gl.uniform2f(uniforms.scale,sx,sy);gl.uniform1f(uniforms.night,night)
       gl.uniform1f(uniforms.lampPower,lampPower)
       gl.uniform1f(uniforms.screenPower,screenPower)
+      gl.uniform2f(uniforms.ballCenter,floor.ball.x,floor.ball.z)
       gl.drawArrays(gl.TRIANGLES,0,vertices.length/12)
     },
     dispose () { gl.deleteBuffer(buffer);gl.deleteTexture(texture);gl.deleteTexture(skyTexture);gl.deleteTexture(editorTexture);gl.deleteProgram(program) }
@@ -211,7 +217,7 @@ function softwareRenderer (canvas, vertices, atlas) {
   const pixels=atlas.getContext('2d').getImageData(0,0,atlas.width,atlas.height).data
   const sky=createWindowSky()
   let editorPixels,skyPixels
-  return function draw(matrix,sx,sy,night,editor,lampPower,screenPower,skyEvent) {
+  return function draw(matrix,sx,sy,night,editor,lampPower,screenPower,skyEvent,floor) {
     if(editor)editorPixels=editor.getContext('2d').getImageData(0,0,1024,440).data
     if(sky.paint(night,skyEvent))skyPixels=sky.canvas.getContext('2d').getImageData(0,0,sky.canvas.width,sky.canvas.height).data
     const w=canvas.width,h=canvas.height
@@ -310,11 +316,14 @@ function softwareRenderer (canvas, vertices, atlas) {
           image.data[k*4+3]=255
           continue
         }
+        if(vertices[i+9]>.71 && vertices[i+10]>.86){r*=light;g*=light;b*=light}
         if(wy<.031){
           const desk=((wx-.12)/2.3)**2+((wz+.98)/.88)**2
           const chair=((wx+.68)/.59)**2+((wz-.77)/.52)**2
           const shade=1-.23*Math.exp(-desk)-.30*Math.exp(-chair)
-          r*=shade;g*=shade;b*=shade
+          const ball=((wx-floor.ball.x)/.19)**2+((wz-floor.ball.z)/.17)**2
+          const contact=shade*(1-.38*Math.exp(-1.7*ball))
+          r*=contact;g*=contact;b*=contact
         }
         image.data[k*4]=source[offset]*r
         image.data[k*4+1]=source[offset+1]*g
@@ -433,6 +442,7 @@ export default function Studio () {
     const parts=[]
     const canvas=ref.current,model=studioModel(parts),atlas=makeAtlas(portrait)
     const gpu=gpuRenderer(canvas,model,atlas)
+    const floor=createFloorMotion(model,parts,(start,data)=>gpu?.update(start,data))
     const animateTyping=createTypingMotion(model,parts,part=>gpu?.update(part.start,model.subarray(part.start,part.end)),movePart)
     const target=gpu?canvas:fallback.current
     const render=gpu?gpu.draw:softwareRenderer(target,model,atlas)
@@ -486,6 +496,7 @@ export default function Studio () {
         if(audio.state==='suspended')audio.resume().catch(()=>{})
         playContact(audio,kind,part.note)
       }
+      if(kind==='ball')floor.activate(motion.matches)
       if(kind==='window'){
         windowEventStart=performance.now()
         clearTimeout(windowEventTimer)
@@ -532,7 +543,8 @@ export default function Studio () {
         const aspect=w/h
         const span=6.05+.65*clamp((aspect-.8)/.6,0,1)
         const size=Math.min(w/span,h/5.12)
-        if(dirty){
+        const floorMoved=!motion.matches && floor.step(Math.min(.25,(now-lastDraw)/1000))
+        if(dirty || floorMoved){
           // Map each object face into CSS pixels using the same orthographic camera.
           const unit=size/ratio
           const [mx,my,mz]=drinkSurface.map((v,i)=>v-centre[i])
@@ -552,7 +564,8 @@ export default function Studio () {
           clockHands.current.style.width=unit*.52+'px'
           clockHands.current.style.height=unit*.52+'px'
           clockHands.current.style.transform=`translate(-50%, -50%) matrix(${a}, ${b*d}, 0, ${c}, 0, 0)`
-          for(const [key,obj] of interactiveFaces){
+          for(const [key,face] of interactiveFaces){
+            const obj=floor.poses[key] ?? face
             const downY=obj.horizontal?0:-1, downZ=obj.horizontal?1:(obj.rake || 0)
             const node=hitAreas.current[key]
             const x=obj.x-obj.width/2-centre[0], y=obj.y-downY*obj.height/2-centre[1], z=obj.z-downZ*obj.height/2-centre[2]
@@ -600,7 +613,7 @@ export default function Studio () {
         view={matrix,centre,unit:size/ratio,width:w/ratio,height:h/ratio}
         const elapsed=(now-windowEventStart)/3600
         const skyEvent=elapsed>=0 && elapsed<1 ? (motion.matches ? .5 : elapsed) : -1
-        render(matrix,2*size/w,2*size/h,night,changed?editor:null,lampPower,screenPower,skyEvent)
+        render(matrix,2*size/w,2*size/h,night,changed?editor:null,lampPower,screenPower,skyEvent,floor.poses)
         paintSteam(motion.matches?0:now/1000)
         if(loading){
           document.getElementById('root').inert=false

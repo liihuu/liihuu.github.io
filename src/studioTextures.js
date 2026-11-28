@@ -1,3 +1,4 @@
+import { paintBasketball } from './floorObjects'
 import { keyboardKeys } from './keyboardLayout'
 import { lampBase } from './taskLamp'
 import { drinkSurface, objects, profile } from './studioObjects'
@@ -366,5 +367,6 @@ export function makeAtlas (portrait) {
     g.fillStyle='#413c32';g.textAlign='center';g.font='600 44px Georgia, serif'
     g.fillText(profile.name,170,portrait?373:214)
   })
+  paintBasketball(g)
   return atlas
 }
