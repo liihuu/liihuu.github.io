@@ -133,27 +133,60 @@ export function studioModel (parts=[]) {
     quad([l,bottom,z],[r,bottom,z],[r,top,z],[l,top,z],'#ffffff',uv(...texture))
   }
   part('window')
-  // Recess the glass behind the timber lining.
-  quad([-3.075,1.08,1.30],[-3.075,1.08,-1.46],[-3.075,3.16,-1.46],[-3.075,3.16,1.30],'#ffffff',uv(1080,0,940,640))
-  function frame(x,depth,bottom,top,left,right,width,color){
-    for(const z of [left+width/2,right-width/2])box(x,(bottom+top)/2,z,depth,top-bottom,width,color)
-    for(const y of [bottom+width/2,top-width/2])box(x,y,(left+right)/2,depth,width,right-left-2*width,color)
+  const aluminum='#b1b0ab', pullFinish='#696b68', frameWidth=.068
+  const glassX=-3.075, frontX=wallX+.014, frameX=(glassX+frontX)/2
+  const left=-1.46, right=1.30, bottom=1.08, top=3.16
+  quad([glassX,bottom,right],[glassX,bottom,left],[glassX,top,left],[glassX,top,right],'#ffffff',uv(1080,0,940,640))
+  const bevel=.012, flatWidth=frameWidth-bevel
+  for(const z of [left+flatWidth/2,right-flatWidth/2]){
+    box(frameX,(bottom+top)/2,z,frontX-glassX,top-bottom,flatWidth,aluminum)
   }
-  // A single oak surround picks up the desk finish. Only the opening light
-  // needs a separate sash; the broad fixed pane seats directly in the lining.
-  frame(-3.021,.104,1.08,3.16,-1.46,1.30,.057,edge)
-  frame(-2.966,.046,1.074,3.174,-1.474,1.314,.064,wood)
-  const stile=.42
-  box(-3.010,2.12,stile,.090,1.966,.048,wood)
-  frame(-3.004,.071,1.137,3.103,stile+.024,1.243,.027,'#aa7855')
+  for(const y of [bottom+flatWidth/2,top-flatWidth/2]){
+    box(frameX,y,(left+right)/2,frontX-glassX,flatWidth,right-left-2*flatWidth,aluminum)
+  }
+  // A continuous chamfer catches light along the inside edge of the frame.
+  function frameCorners(x,inset){
+    return [[x,bottom+inset,right-inset],[x,bottom+inset,left+inset],
+      [x,top-inset,left+inset],[x,top-inset,right-inset]]
+  }
+  const faceEdge=frameCorners(frontX,flatWidth), trackEdge=frameCorners(frontX-bevel,frameWidth)
+  const recessEdge=frameCorners(glassX,frameWidth)
+  for(let i=0;i<4;i++){
+    const next=(i+1)%4
+    quad(faceEdge[i],faceEdge[next],trackEdge[next],trackEdge[i],'#bcbcb7')
+    quad(trackEdge[i],trackEdge[next],recessEdge[next],recessEdge[i],aluminum)
+  }
+  const innerLeft=left+frameWidth, innerRight=right-frameWidth
+  const meetingZ=(left+right)/2, sashWidth=.056
+  const lowerTrack=bottom+frameWidth, upperTrack=top-frameWidth
+  const trackInset=.012
+  // The exposed track and horizontal sash together match the width of a stile.
+  const railWidth=sashWidth-trackInset
+  const rearSashX=glassX+.029, frontSashX=frontX-.022
+  function slidingSash(x,start,end,color){
+    for(const y of [lowerTrack,upperTrack]){
+      box(x,y,meetingZ,.032,2*trackInset,innerRight-innerLeft,'#797c79')
+    }
+    const low=lowerTrack+trackInset, high=upperTrack-trackInset
+    for(const z of [start+sashWidth/2,end-sashWidth/2]){
+      box(x,(low+high)/2,z,.034,high-low,sashWidth,color)
+    }
+    for(const y of [low+railWidth/2,high-railWidth/2]){
+      box(x,y,(start+end)/2,.034,railWidth,end-start-2*sashWidth,color)
+    }
+  }
+  slidingSash(rearSashX,innerLeft,meetingZ+.044,'#979a96')
+  slidingSash(frontSashX,meetingZ-.044,innerRight,'#c0c1bc')
 
-  const handleZ=stile+.039
-  box(-2.964,1.99,handleZ,.015,.086,.025,'#59605a')
-  tube([-2.958,2.013,handleZ],[-2.921,2.013,handleZ],.011,.011,charcoal)
-  tube([-2.921,2.013,handleZ],[-2.918,1.946,handleZ],.012,.010,charcoal)
-  // The sill ends just beyond the jambs, with a small roundover at the nose.
-  shell(-2.943,-.08,[[1.077,.230,2.809,.012],[1.083,.246,2.825,.018],
-    [1.108,.246,2.825,.018],[1.116,.232,2.811,.014]],wood)
+  // The pull stands clear of the room-side meeting stile for finger clearance.
+  const pullZ=meetingZ-.044+sashWidth/2, pullY=2.04
+  for(const y of [pullY-.088,pullY+.088]){
+    box(frontSashX+.041,y,pullZ,.050,.028,.035,pullFinish)
+  }
+  shell(frontSashX+.070,pullZ,[
+    [pullY-.104,.019,.029,.008],[pullY-.098,.029,.039,.012],
+    [pullY+.098,.029,.039,.012],[pullY+.104,.019,.029,.008]
+  ],pullFinish)
 
   part('clock')
   const [clockX,clockY,clockZ]=clockCenter
