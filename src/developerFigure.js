@@ -32,25 +32,47 @@ export function buildDeveloper({tri,oval,tube,part=()=>{}}) {
       return [px+(rx+wrinkle)*Math.cos(a),y,z+(rz+wrinkle)*Math.sin(a)]
     })),color)
   }
-  // Continuous sections follow the bend at the elbow, knee and finger joints.
-  function limb(stations,color) {
-    const rows=stations.map(([x,y,z,width,depth],j)=>{
-      const tangent=unit(diff(stations[Math.min(j+1,stations.length-1)].slice(0,3),stations[Math.max(0,j-1)].slice(0,3)))
-      const up=unit(cross(tangent,[1,0,0])), across=cross(up,tangent)
-      return Array.from({length:16},(_,i)=>{
-        const a=-i*tau/16
-        return [x,y,z].map((v,k)=>v+width*Math.cos(a)*across[k]+depth*Math.sin(a)*up[k])
+  // Interpolate the seated leg through hip, kneecap and calf. The cross
+  // sections turn with the leg so folds stay on the inside of the bend.
+  torso([[.785,.233,.145,.741],[.818,.280,.180,.745],[.86,.286,.190,.744],
+    [.920,.261,.167,.735]],denim)
+  for(const side of [-1,1]){
+    const x=px+side*.208, knee=.055+side*.055, ankle=knee-.17
+    const shin=t=>knee+(ankle-knee)*t
+    const leg=[[.126,.868,.846,.135,.105],[.150,.886,.707,.168,.144],
+      [.183,.879,.496,.162,.145],[.202,.850,.285,.149,.132],
+      [.208,.804,knee+.025,.141,.122],[.208,.742,knee-.013,.129,.113],
+      [.208,.647,shin(.28),.115,.099],[.205,.539,shin(.52),.120,.107],
+      [.206,.415,shin(.76),.109,.095],[.208,.308,shin(.94),.098,.085],
+      [.208,.248,ankle,.099,.086],[.208,.216,ankle,.094,.082]]
+    const steps=5
+    const path=Array.from({length:(leg.length-1)*steps+1},(_,j)=>{
+      const i=Math.min(leg.length-2,Math.floor(j/steps)), t=j/steps-i
+      return leg[i].map((a,k)=>{
+        const b=leg[i+1][k], da=(b-leg[Math.max(0,i-1)][k])*.5
+        const db=(leg[Math.min(i+2,leg.length-1)][k]-a)*.5
+        return a+(b-a)*t*t*(3-2*t)+t*(1-t)*(da*(1-t)-db*t)
       })
     })
-    skinSurface(rows,color,j=>stations[j][5]||0)
-  }
-
-  for(const side of [-1,1]){
-    const x=px+side*.208, knee=.10+side*.055, ankle=knee+.09
-    limb([[x,.91,.74,.17,.16],[x,.88,.51,.17,.15],[x,.84,.28,.148,.138],
-      [x,.80,knee,.143,.128],[x,.73,knee-.036,.137,.12],[x,.63,knee,.119,.103],
-      [x,.52,ankle-.02,.126,.11],[x,.32,ankle,.101,.087],[x,.241,ankle,.096,.083],
-      [x,.22,ankle,.104,.088],[x,.20,ankle,.098,.085]],denim)
+    const rows=path.map(([offset,y,z,w,h],j)=>{
+      const tangent=unit(diff(path[Math.min(j+1,path.length-1)].slice(0,3),
+        path[Math.max(0,j-1)].slice(0,3)))
+      tangent[0]*=side
+      const up=unit(cross(tangent,[1,0,0])), across=cross(up,tangent)
+      return Array.from({length:40},(_,i)=>{
+        const a=-i*tau/40, bend=j/steps+.27*Math.cos(a)*side
+        const inside=Math.max(0,Math.sin(a))
+        const crease=-.015*inside*Math.exp(-((bend-5.25)**2)/.13)
+          +.009*inside*Math.exp(-((bend-5.72)**2)/.17)
+          +.006*Math.cos(6*bend+.9*Math.cos(a))*Math.exp(-((bend-9.85)**2)/.64)
+        return [px+side*offset,y,z].map((v,k)=>
+          v+(w+crease)*Math.cos(a)*across[k]+(h+crease)*Math.sin(a)*up[k])
+      })
+    })
+    skinSurface(rows,denim)
+    const hem=rows.at(-1)
+    const hemRing=(drop,scale)=>hem.map(([hx,hy,hz])=>[x+(hx-x)*scale,hy-drop,ankle+(hz-ankle)*scale])
+    skinSurface([hem,hemRing(.005,1.015),hemRing(.020,1.01),hemRing(.022,.92)],'#404e5d')
     // Build the sole from a footprint with a broader ball and a narrow heel.
     // Toe spring and outward foot rotation are shared by every shoe panel.
     function shoePoint(lateral,height,forward) {
@@ -70,33 +92,61 @@ export function buildDeveloper({tri,oval,tube,part=()=>{}}) {
     }
     welt([[.033,.97],[.038,1.013],[.052,1.015]],'#796856')
     welt([[.052,1.015],[.061,1.025],[.082,1.018],[.091,.986]],'#d8c9ab')
-    welt([[.065,1.026],[.069,1.026]],'#aa9779')
-    // Heel counter, textile quarter, and suede toe are sections of the same last.
-    const last=[[-.154,.012,.149],[-.143,.071,.194],[-.113,.103,.220],
-      [-.048,.116,.223],[.018,.112,.215],[.074,.113,.228],
-      [.13,.122,.207],[.19,.132,.172],[.242,.122,.147],[.298,.095,.135],[.329,.055,.123],[.338,.004,.115]]
-    const seamPoint=([forward,width,top],a)=>shoePoint(width*Math.cos(a),
-      .091+.018*Math.max(forward/.338,0)**3+(top-.091)*Math.max(0,Math.sin(a))**.69,forward)
+    // The quarter and toe overlay follow the same curved surface as the laces.
+    const last=[[-.155,0,.091],[-.148,.050,.177],[-.132,.082,.200],
+      [-.094,.103,.216],[-.054,.111,.222],[-.015,.113,.220],
+      [.028,.114,.224],[.070,.116,.229],[.110,.119,.216],[.151,.126,.194],
+      [.190,.130,.171],[.231,.123,.150],[.268,.112,.138],[.300,.088,.128],
+      [.324,.059,.119],[.336,.023,.115],[.338,0,.111]]
+    function upperHeight(f,lateral){
+      const next=last.findIndex(row=>row[0]>=f)
+      const [f1,w1,h1]=last[Math.max(0,next-1)], [f2,w2,h2]=last[next]
+      const t=(f-f1)/(f2-f1||1), width=w1+t*(w2-w1), top=h1+t*(h2-h1)
+      const base=.089+.022*Math.max(f/.338,0)**3
+      return base+(top-base)*Math.max(0,1-(width?lateral/width:0)**2)**.40
+    }
     function panel(sections,color){
-      skinSurface(sections.map(row=>Array.from({length:26},(_,i)=>seamPoint(row,i*tau/26))),color)
+      skinSurface(sections.map(([f,w])=>Array.from({length:40},(_,i)=>{
+        const a=i*tau/40, lateral=w*Math.cos(a)
+        const y=Math.sin(a)>0?upperHeight(f,lateral):.089+.022*Math.max(f/.338,0)**3
+        const overlay=.018*Math.exp(-(((f+.054)/.045)**2))-.014*Math.exp(-(((f-.231)/.047)**2))
+        return shoePoint(lateral,y,f+overlay*Math.cos(a)**2)
+      })),color)
     }
-    panel(last.slice(0,4),'#788679')
-    panel(last.slice(3,9),'#ede0c7')
-    panel(last.slice(8),'#bfaa8c')
-    for(const sign of [-1,1]){
-      const stitch=last.slice(1,9).map(row=>seamPoint(row,sign===1?.43:Math.PI-.43))
-      for(let j=1;j<stitch.length;j++)tube(stitch[j-1],stitch[j],.003,.003,'#e9d6b6')
-    }
-    const tongue=shoePoint(0,.211,.079)
-    oval(...tongue,.058,.018,.104,'#c2ae90',0,.22)
-    for(let j=0;j<4;j++){
-      const f=.070+j*.031, h=.236-j*.012
-      for(const sign of [-1,1]){
-        tube(shoePoint(sign*.055,h-.011,f),shoePoint(-sign*.051,h-.015,f+.025),.0048,.0048,'#f4e7ca')
+    panel(last.slice(0,5),'#788679')
+    panel(last.slice(4,12),'#e5d7bf')
+    panel(last.slice(11),'#baa58b')
+    // A tapered tongue and two low suede eyestays sit flush on the instep.
+    function upperStrip(profile,color){
+      const grid=profile.map(([f,l,r,lift])=>Array.from({length:9},(_,i)=>{
+        const u=i/8, lateral=l+(r-l)*u
+        return shoePoint(lateral,upperHeight(f,lateral)+lift+.0015*Math.sin(Math.PI*u),f)
+      }))
+      for(let j=1;j<grid.length;j++)for(let i=0;i<8;i++){
+        const a=grid[j-1][i],b=grid[j-1][i+1],c=grid[j][i+1],d=grid[j][i]
+        tri([a,b,c],color);tri([a,c,d],color)
       }
     }
-    const heelTag=shoePoint(0,.192,-.136)
-    oval(...heelTag,.032,.040,.012,'#6c7e72')
+    upperStrip([[.043,-.036,.036,.004],[.055,-.051,.051,.005],
+      [.112,-.049,.049,.002],[.182,-.038,.038,.001]],'#c3ad91')
+    for(const sign of [-1,1]){
+      const strip=[[.041,.049,.089],[.083,.051,.094],[.132,.050,.083],[.183,.041,.058]]
+      upperStrip(strip.map(([f,l,r])=>[f,sign>0?l:-r,sign>0?r:-l,.003]),'#ac9c86')
+    }
+    for(let j=0;j<3;j++)for(const sign of [-1,1]){
+      const f=.072+j*.035
+      const lace=Array.from({length:9},(_,i)=>{
+        const t=i/8, lateral=sign*(.057-.112*t), forward=f+.032*t
+        const lift=.005+(.004+(sign+1)*.002)*Math.sin(Math.PI*t)
+        return shoePoint(lateral,upperHeight(forward,lateral)+lift,forward)
+      })
+      skinSurface(lace.map((p,i)=>{
+        const tangent=unit(diff(lace[Math.min(i+1,lace.length-1)],lace[Math.max(i-1,0)]))
+        const across=unit(cross([0,1,0],tangent)), up=cross(tangent,across)
+        return Array.from({length:8},(_,k)=>p.map((v,axis)=>
+          v+.0038*Math.cos(tau*k/8)*across[axis]-.0026*Math.sin(tau*k/8)*up[axis]))
+      }),'#efe3ca')
+    }
 
   }
 

@@ -1,5 +1,6 @@
 import { buildFloorObjects } from './floorObjects'
 import { keyboardKeys } from './keyboardLayout'
+import { buildChair } from './studioChair'
 import { buildDeveloper } from './developerFigure'
 import { buildTaskLamp } from './taskLamp'
 import { drinkSurface, objects } from './studioObjects'
@@ -172,7 +173,8 @@ export function studioModel (parts=[]) {
   // Shelves, books and a trailing houseplant furnish the back wall.
   box(1.71,2.60,-1.99,1.95,.09,.45,wood)
   for(const x of [1.06,2.37]) box(x,2.49,-2.1,.08,.22,.13,edge)
-  const spines=['#b85b42','#e5b871','#425e62','#f0d5a9','#658e84']
+  const bookRed='#b85b42'
+  const spines=[bookRed,'#e5b871','#425e62','#f0d5a9','#658e84']
   spines.forEach((color,i)=>{
     part('book',{note:i})
     const h=.34+.11*Math.sin(i*1.8)
@@ -360,10 +362,10 @@ export function studioModel (parts=[]) {
   const consoleStart=vertices.length
   // The bottom casting rolls under the lip. A narrow gasket separates the halves.
   shell(0,0,[[-.046,.606,depth-.038,.042],[-.037,.646,depth-.012,.052],
-    [-.023,.66,depth,.055]],'#49434b')
+    [-.023,.66,depth,.055]],bookRed)
   shell(0,0,[[-.023,.66,depth,.055],[-.019,.657,depth-.003,.054]],'#342f36')
   shell(0,0,[[-.019,.658,depth-.002,.054],[-.009,.66,depth,.055],
-    [.002,.652,depth-.008,.052],[.008,.634,depth-.024,.047]],'#94717a')
+    [.002,.652,depth-.008,.052],[.008,.634,depth-.024,.047]],bookRed)
 
   // Smoked cover glass, a printed mask, and a reflective LCD under the glass.
   shell(0,-.012,[[.0082,.381,.239,.029],[.012,.373,.231,.026]],'#5a4a50')
@@ -491,24 +493,7 @@ export function studioModel (parts=[]) {
   buildTaskLamp({tri,tube,part})
 
   buildFloorObjects({part,tri})
-  part('chairBase')
-  // The seated figure faces -Z, with elbows bent toward the keyboard.
-  const px=-.68, pz=.77
-  tube([px,.18,pz],[px,.77,pz],.066,.075,charcoal)
-  for(let i=0;i<5;i++){
-    const a=i*TAU/5, end=[px+.46*Math.cos(a),.13,pz+.46*Math.sin(a)]
-    tube([px,.22,pz],end,.055,.052,charcoal)
-    oval(end[0],.09,end[2],.085,.08,.079,'#344143')
-  }
-  part('chair')
-  oval(px,.74,pz,.47,.105,.42,'#58647a')
-  tube([px,.72,pz+.22],[px,1.30,pz+.43],.055,.055,charcoal)
-  shell(px,pz+.43,[[.98,.53,.10,.038],[1.05,.77,.14,.054],[1.28,.81,.16,.065,.035],[1.44,.72,.14,.055,.04],[1.48,.60,.10,.045,.035]],'#465166')
-  shell(px,pz+.45,[[1.016,.51,.10,.043],[1.08,.72,.16,.061],[1.32,.75,.17,.064,.027],[1.43,.65,.12,.048,.035]],'#748095')
-  for(const side of [-1,1]){
-    tube([px+side*.36,.75,pz],[px+side*.41,1.03,pz+.02],.034,.032,charcoal)
-    shell(px+side*.41,pz-.045,[[1.025,.091,.33,.039],[1.058,.109,.35,.042],[1.07,.091,.33,.039]],'#434650')
-  }
+  buildChair({part,tri,tube,shell})
   buildDeveloper({tri,oval,tube,shell,part})
   parts[parts.length-1].end=vertices.length
   return new Float32Array(vertices)
