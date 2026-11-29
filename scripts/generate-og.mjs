@@ -21,8 +21,12 @@ const candlesticks = Array.from({ length: 48 }, (_, i) => {
   const wickTop = y - 18 - Math.abs(Math.sin(i)) * 12
   const wickBottom = y + body + 18 + Math.abs(Math.cos(i)) * 12
   return `
-    <line x1="${x + 6}" y1="${wickTop}" x2="${x + 6}" y2="${wickBottom}" stroke="rgba(147,197,253,${opacity.toFixed(3)})" stroke-width="2"/>
-    <rect x="${x}" y="${y.toFixed(1)}" width="12" height="${body.toFixed(1)}" rx="2" fill="rgba(147,197,253,${(opacity + 0.04).toFixed(3)})"/>
+    <line x1="${x + 6}" y1="${wickTop}" x2="${
+      x + 6
+    }" y2="${wickBottom}" stroke="rgba(147,197,253,${opacity.toFixed(3)})" stroke-width="2"/>
+    <rect x="${x}" y="${y.toFixed(1)}" width="12" height="${body.toFixed(
+      1,
+    )}" rx="2" fill="rgba(147,197,253,${(opacity + 0.04).toFixed(3)})"/>
   `
 }).join('')
 
@@ -51,7 +55,9 @@ const avatarMask = Buffer.from(`
 
 const avatarRing = Buffer.from(`
 <svg width="${avatarSize + 8}" height="${avatarSize + 8}">
-  <circle cx="${(avatarSize + 8) / 2}" cy="${(avatarSize + 8) / 2}" r="${avatarSize / 2 + 2}" fill="none" stroke="rgba(147,197,253,0.55)" stroke-width="3"/>
+  <circle cx="${(avatarSize + 8) / 2}" cy="${(avatarSize + 8) / 2}" r="${
+    avatarSize / 2 + 2
+  }" fill="none" stroke="rgba(147,197,253,0.55)" stroke-width="3"/>
 </svg>
 `)
 
@@ -64,7 +70,7 @@ const roundedAvatar = await sharp(avatarPath)
 await sharp(backgroundSvg)
   .composite([
     { input: avatarRing, left: avatarX - 4, top: avatarY - 4 },
-    { input: roundedAvatar, left: avatarX, top: avatarY }
+    { input: roundedAvatar, left: avatarX, top: avatarY },
   ])
   .jpeg({ quality: 82, mozjpeg: true })
   .toFile(outputPath)

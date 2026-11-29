@@ -63,13 +63,7 @@
               "https://github.com/klinecharts/KLineChart",
               "https://weibo.com/u/2378413570"
             ],
-            "knowsAbout": [
-              "金融前端工程",
-              "K 线图表",
-              "前端工程化",
-              "数据可视化",
-              "开源项目"
-            ]
+            "knowsAbout": ["金融前端工程", "K 线图表", "前端工程化", "数据可视化", "开源项目"]
           },
           {
             "@type": "WebSite",
@@ -99,20 +93,26 @@
       }
     </script>
     <script>
-      window.addEventListener('error', function (event) {
-        if (!(event.target instanceof HTMLScriptElement) && !event.error) return
-        const loading = document.getElementById('page-loading')
-        if (!loading) return
-        loading.dataset.failed = 'true'
-        loading.querySelector('label').textContent = '工作室加载失败'
-        loading.querySelector('progress').hidden = true
-        loading.querySelector('button').hidden = false
-      }, true)
+      window.addEventListener(
+        'error',
+        function (event) {
+          if (!(event.target instanceof HTMLScriptElement) && !event.error) return
+          const loading = document.getElementById('page-loading')
+          if (!loading) return
+          loading.dataset.failed = 'true'
+          loading.querySelector('label').textContent = '工作室加载失败'
+          loading.querySelector('progress').hidden = true
+          loading.querySelector('button').hidden = false
+        },
+        true,
+      )
     </script>
     <script>
-      (function () {
+      ;(function () {
         let theme
-        try { theme = localStorage.getItem('theme') } catch {}
+        try {
+          theme = localStorage.getItem('theme')
+        } catch {}
         if (theme !== 'light' && theme !== 'dark') {
           theme = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
         }
@@ -129,17 +129,23 @@
       <button type="button" hidden onclick="location.reload()">重新加载</button>
     </div>
     <script>
-      (() => {
+      ;(() => {
         const sizes = /* built resource sizes */ null
-        const pending = new Map(Object.entries(sizes ?? {
-          '/src/main.jsx': 1, '/src/styles.css': 1, '/avatar.jpg': 1
-        }))
+        const pending = new Map(
+          Object.entries(
+            sizes ?? {
+              '/src/main.jsx': 1,
+              '/src/styles.css': 1,
+              '/avatar.jpg': 1,
+            },
+          ),
+        )
         const bar = document.getElementById('loading-progress')
         if (!pending.size || !window.PerformanceObserver) return
         if (!PerformanceObserver.supportedEntryTypes?.includes('resource')) return
         bar.max = [...pending.values()].reduce((total, size) => total + size, 0)
         bar.value = 0
-        const observer = new PerformanceObserver(list => {
+        const observer = new PerformanceObserver((list) => {
           if (!bar.isConnected || bar.parentElement.dataset.failed) {
             observer.disconnect()
             return
@@ -161,16 +167,29 @@
     </script>
     <div id="root" inert></div>
     <noscript>
-      <style>#page-loading { display: none }</style>
+      <style>
+        #page-loading {
+          display: none;
+        }
+      </style>
       <div class="page">
         <main class="shell">
           <section class="profile">
-            <img class="avatar" src="/avatar.jpg" alt="liihuu 头像" width="128" height="128" fetchpriority="high" />
+            <img
+              class="avatar"
+              src="/avatar.jpg"
+              alt="liihuu 头像"
+              width="128"
+              height="128"
+              fetchpriority="high"
+            />
             <h1>liihuu</h1>
             <p class="role">前端开发工程师</p>
             <div class="bio">
               <p>多年金融行业经验，擅长行情交易类产品开发。</p>
-              <p>开源项目 <a href="https://github.com/klinecharts/KLineChart">KLineChart</a> 的作者。</p>
+              <p>
+                开源项目 <a href="https://github.com/klinecharts/KLineChart">KLineChart</a> 的作者。
+              </p>
             </div>
           </section>
           <nav class="contact" aria-label="联系方式">

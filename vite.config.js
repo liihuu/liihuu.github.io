@@ -11,20 +11,24 @@ function loadingResources() {
       handler(html, { bundle }) {
         // Development modules are transformed on demand and have no build-time size.
         if (!bundle) return html
-        const sizes = { '/avatar.jpg': statSync(new URL('./public/avatar.jpg', import.meta.url)).size }
+        const sizes = {
+          '/avatar.jpg': statSync(new URL('./public/avatar.jpg', import.meta.url)).size,
+        }
         for (const file of Object.values(bundle)) {
           if (file.type === 'chunk' || file.fileName.endsWith('.css')) {
-            sizes['/' + file.fileName] = Buffer.byteLength(file.type === 'chunk' ? file.code : file.source)
+            sizes['/' + file.fileName] = Buffer.byteLength(
+              file.type === 'chunk' ? file.code : file.source,
+            )
           }
         }
         return html.replace('/* built resource sizes */ null', JSON.stringify(sizes))
-      }
-    }
+      },
+    },
   }
 }
 
 export default defineConfig({
   base: '/',
   cacheDir: '.vite/studio',
-  plugins: [react(), loadingResources()]
+  plugins: [react(), loadingResources()],
 })
