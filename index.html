@@ -16,6 +16,7 @@
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
     <meta name="theme-color" content="#020208" />
     <link rel="canonical" href="https://liihuu.me/" />
+    <link rel="preload" as="image" href="/avatar.jpg" />
     <link rel="icon" type="image/jpeg" href="/avatar.jpg" />
     <link rel="apple-touch-icon" href="/avatar.jpg" />
     <link rel="manifest" href="/manifest.json" />
@@ -62,13 +63,7 @@
               "https://github.com/klinecharts/KLineChart",
               "https://weibo.com/u/2378413570"
             ],
-            "knowsAbout": [
-              "金融前端工程",
-              "K 线图表",
-              "前端工程化",
-              "数据可视化",
-              "开源项目"
-            ]
+            "knowsAbout": ["金融前端工程", "K 线图表", "前端工程化", "数据可视化", "开源项目"]
           },
           {
             "@type": "WebSite",
@@ -98,29 +93,104 @@
       }
     </script>
     <script>
-      (function () {
-        var theme = localStorage.getItem('theme')
+      window.addEventListener(
+        'error',
+        function (event) {
+          if (!(event.target instanceof HTMLScriptElement) && !event.error) return
+          const loading = document.getElementById('page-loading')
+          if (!loading) return
+          loading.dataset.failed = 'true'
+          loading.querySelector('label').textContent = '工作室加载失败'
+          loading.querySelector('progress').hidden = true
+          loading.querySelector('button').hidden = false
+        },
+        true,
+      )
+    </script>
+    <script>
+      ;(function () {
+        let theme
+        try {
+          theme = localStorage.getItem('theme')
+        } catch {}
         if (theme !== 'light' && theme !== 'dark') {
           theme = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
         }
-        document.documentElement.dataset.bgTheme = theme
         document.documentElement.dataset.theme = theme
       })()
     </script>
-    <script type="module" crossorigin src="/assets/index-BPM2M20_.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-SAkyo9ii.css">
+    <script type="module" crossorigin src="/assets/index-DKN3w7Dw.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-B8jq1Hej.css">
   </head>
   <body>
-    <div id="root">
+    <div id="page-loading">
+      <div class="loading-monitor" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <label role="status" for="loading-progress">正在加载工作室…</label>
+      <progress id="loading-progress"></progress>
+      <button type="button" hidden onclick="location.reload()">重新加载</button>
+    </div>
+    <script>
+      ;(() => {
+        const sizes = {"/avatar.jpg":42124,"/assets/index-DKN3w7Dw.js":279650,"/assets/index-B8jq1Hej.css":13641}
+        const pending = new Map(
+          Object.entries(
+            sizes ?? {
+              '/src/main.jsx': 1,
+              '/src/styles.css': 1,
+              '/avatar.jpg': 1,
+            },
+          ),
+        )
+        const bar = document.getElementById('loading-progress')
+        if (!pending.size || !window.PerformanceObserver) return
+        if (!PerformanceObserver.supportedEntryTypes?.includes('resource')) return
+        bar.max = [...pending.values()].reduce((total, size) => total + size, 0)
+        bar.value = 0
+        const observer = new PerformanceObserver((list) => {
+          if (!bar.isConnected || bar.parentElement.dataset.failed) {
+            observer.disconnect()
+            return
+          }
+          for (const entry of list.getEntries()) {
+            const url = new URL(entry.name)
+            if (url.origin !== location.origin || !pending.has(url.pathname)) continue
+            bar.value += pending.get(url.pathname)
+            pending.delete(url.pathname)
+          }
+          if (!pending.size) {
+            bar.labels[0].textContent = '正在布置工作室…'
+            bar.removeAttribute('value')
+            observer.disconnect()
+          }
+        })
+        observer.observe({ type: 'resource', buffered: true })
+      })()
+    </script>
+    <div id="root" inert></div>
+    <noscript>
+      <style>
+        #page-loading {
+          display: none;
+        }
+      </style>
       <div class="page">
         <main class="shell">
           <section class="profile">
-            <img class="avatar" src="/avatar.jpg" alt="liihuu 头像" width="128" height="128" fetchpriority="high" />
+            <img
+              class="avatar"
+              src="/avatar.jpg"
+              alt="liihuu 头像"
+              width="128"
+              height="128"
+              fetchpriority="high"
+            />
             <h1>liihuu</h1>
             <p class="role">前端开发工程师</p>
             <div class="bio">
               <p>多年金融行业经验，擅长行情交易类产品开发。</p>
-              <p>开源项目 <a href="https://github.com/klinecharts/KLineChart">KLineChart</a> 的作者。</p>
+              <p>
+                开源项目 <a href="https://github.com/klinecharts/KLineChart">KLineChart</a> 的作者。
+              </p>
             </div>
           </section>
           <nav class="contact" aria-label="联系方式">
@@ -129,6 +199,6 @@
           </nav>
         </main>
       </div>
-    </div>
+    </noscript>
   </body>
 </html>
