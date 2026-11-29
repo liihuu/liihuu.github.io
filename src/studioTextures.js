@@ -87,13 +87,15 @@ export function drawEditorCode(g,count){
   const lines=editorSource.slice(0,count).split('\n')
   // Wrap at token boundaries so the larger type fits beside the live chart.
   const rows=[]
-  g.font='14px Menlo, Consolas, monospace'
+  const codeFont='400 20px Menlo, Consolas, monospace'
+  const codeX=67, lineHeight=28
+  g.font=codeFont
   for(const [index,line] of lines.entries()){
     let row={number:index+1,tokens:[],width:0}
     rows.push(row)
     for(const token of line.match(/'[^']*'?|\w+|[^\w']/g)||[]){
       const width=g.measureText(token).width
-      if(row.width+width>296 && row.tokens.length){
+      if(row.width+width>465-codeX-8 && row.tokens.length){
         row={number:null,tokens:[],width:0}
         rows.push(row)
       }
@@ -101,21 +103,23 @@ export function drawEditorCode(g,count){
       row.width+=width
     }
   }
-  const visible=rows.slice(-16)
-  rect(128,85,337,329,'#1e1e1e')
-  rect(128,85+(visible.length-1)*20,337,20,'#282828')
+  const visible=rows.slice(-11)
+  rect(29,85,436,333,'#171c21')
+  rect(29,85+(visible.length-1)*lineHeight,436,lineHeight,'#252c32')
   visible.forEach(({number,tokens},row)=>{
-    const y=100+row*20
-    if(number)label(String(number),131,y,13,'#a5abb0',true)
-    let x=160
+    const y=106+row*lineHeight
+    if(number)label(String(number),35,y,14,'#9da9b0',true)
+    g.font=codeFont
+    let x=codeX
     for(const {token,width} of tokens){
       const color=token.startsWith("'")?'#e0aa8e':/^(import|from|const|if|throw|true|false)$/.test(token)?'#dfaad9':
         /^(init|Error|setSymbol|setPeriod|setDataLoader|callback|createIndicator)$/.test(token)?'#ece5ad':
         /^\d+$/.test(token)?'#c8deb8':'#b2dfff'
-      label(token,x,y,14,color,true)
+      g.fillStyle=color
+      g.fillText(token,x,y)
       x+=width
     }
-    if(row===visible.length-1)rect(x+1,y-12,1.5,15,'#eeeeee')
+    if(row===visible.length-1)rect(x+1,y-17,2,20,'#eeeeee')
   })
 
   rect(190,418,275,22,'#007acc')
@@ -137,7 +141,6 @@ export function drawScreen (g) {
   // The left split uses the compact layout of VS Code's Dark+ theme.
   rect(0,31,465,387,'#1e1e1e')
   rect(0,31,29,387,'#333333')
-  rect(29,31,98,387,'#252526')
   rect(0,33,2,29,'#ffffff')
   function activityIcon(y,path,color){
     g.save()
@@ -152,23 +155,13 @@ export function drawScreen (g) {
   activityIcon(76,'M14 7 A6 6 0 1 1 2 7 A6 6 0 1 1 14 7 M12 12 L18 18','#b0b0b0')
   activityIcon(114,'M5 5 V15 M5 12 Q14 12 14 6 M7 3 A2 2 0 1 1 3 3 A2 2 0 1 1 7 3 M7 17 A2 2 0 1 1 3 17 A2 2 0 1 1 7 17 M16 4 A2 2 0 1 1 12 4 A2 2 0 1 1 16 4','#b0b0b0')
   activityIcon(151,'M2 2 H8 V8 H2 Z M2 11 H8 V17 H2 Z M11 11 H17 V17 H11 Z M10 4 L14 0 L18 4 L14 8 Z','#b0b0b0')
-  label('EXPLORER',36,50,10,'#c4c4c4')
-  label('⌄  WORKSPACE',34,75,10,'#dedede')
-  label('⌄  src',41,96,12,'#d0d0d0')
-  rect(29,103,98,20,'#37373d')
-  label('TS',44,117,10,'#55b6ed',true)
-  label('chart.ts',63,117,12,'#eeeeee')
-  label('{}',44,138,11,'#d5b968',true)
-  label('candles.json',62,138,11,'#cccccc')
-  label('◇',38,159,12,'#db975c')
-  label('index.html',53,159,12,'#cccccc')
-  rect(128,31,337,28,'#252526')
-  rect(128,31,107,28,'#1e1e1e')
-  rect(128,31,107,2,'#3794ff')
-  label('TS',139,50,12,'#55b6ed',true)
-  label('chart.ts',161,50,13,'#eeeeee')
-  label('×',219,50,14,'#bbbbbb')
-  label('src  ›  chart.ts',139,77,11,'#b2b2b2')
+  rect(29,31,436,28,'#252526')
+  rect(29,31,107,28,'#171c21')
+  rect(29,31,107,2,'#3794ff')
+  label('TS',40,50,12,'#55b6ed',true)
+  label('chart.ts',62,50,13,'#eeeeee')
+  label('×',120,50,14,'#bbbbbb')
+  label('src  ›  chart.ts',40,77,11,'#b2b2b2')
   drawChartPreview(g,chartSteps.length)
   rect(0,418,1024,22,'#303b48')
   rect(0,418,465,22,'#007acc')
@@ -179,7 +172,8 @@ export function drawScreen (g) {
 
 export function drawChartPreview(g,stage,time=0){
   const {rect,label}=screenBrush(g)
-  const up='#55b8a7',down='#da7a81',ink='#d7e0e8',muted='#92a1b2'
+  const up='#68d9bb',down='#f28f96',ink='#e2e9ef',muted='#b6c3ce'
+  const maColor='#f0c675'
   rect(465,31,559,387,'#17202b')
   rect(465,31,559,31,'#2b333d')
   label('本地预览   /   localhost:5173',481,52,13,ink)
@@ -211,7 +205,7 @@ export function drawChartPreview(g,stage,time=0){
     bars.push({open,close:price,high:Math.max(open,price)+.14+.75*random(),
       low:Math.min(open,price)-.12-.68*random(),volume:10+random()*16+Math.abs(price-open)*19})
   }
-  const left=481,right=961,top=112,bottom=stage===5?311:380,step=(right-left)/bars.length
+  const left=481,right=961,top=stage>=4?135:115,bottom=stage===5?311:380,step=(right-left)/bars.length
   const low=Math.floor(Math.min(...bars.map(b=>b.low))/2)*2
   const high=Math.ceil(Math.max(...bars.map(b=>b.high))/2)*2
   const py=value=>bottom-(value-low)/(high-low)*(bottom-top)
@@ -224,21 +218,21 @@ export function drawChartPreview(g,stage,time=0){
     label(value.toFixed(2),964,py(value)+5,14,muted,true)
   }
   for(let i=0;i<bars.length;i+=12){
-    rect(px(i),top,1,273,'#283440')
+    rect(px(i),top,1,385-top,'#283440')
     label(String(8+i/4).padStart(2,'0')+':00',Math.max(left,px(i)-15),405,14,muted,true)
   }
   const maxVolume=Math.max(...bars.map(b=>b.volume))
   bars.forEach((bar,i)=>{
     const color=bar.close>=bar.open?up:down
     rect(px(i)-1,py(bar.high),2,py(bar.low)-py(bar.high),color)
-    rect(px(i)-2.6,py(Math.max(bar.open,bar.close)),5.2,Math.max(1.5,Math.abs(py(bar.open)-py(bar.close))),color)
+    rect(px(i)-3,Math.round(py(Math.max(bar.open,bar.close))),6,Math.max(2,Math.abs(py(bar.open)-py(bar.close))),color)
     const height=bar.volume/maxVolume*40
-    if(stage===5)rect(px(i)-2.6,385-height,5.2,height,color)
+    if(stage===5)rect(px(i)-3,385-height,6,height,color)
   })
   const marker=last.close>=last.open?up:down
   const level=py(last.close)
   g.save()
-  g.strokeStyle=marker;g.globalAlpha=.55;g.setLineDash([3,4])
+  g.strokeStyle=marker;g.lineWidth=1;g.globalAlpha=.55;g.setLineDash([3,4])
   g.beginPath();g.moveTo(left,level);g.lineTo(right,level);g.stroke()
   g.restore()
   rect(right,level-8,62,16,marker)
@@ -250,8 +244,10 @@ export function drawChartPreview(g,stage,time=0){
     if(i===4)g.moveTo(px(i),py(average))
     else g.lineTo(px(i),py(average))
   }
-  g.strokeStyle='#bb8439';g.lineWidth=1.6;g.stroke()
-  label('MA 5',right-37,86,11,'#986723',true)
+  g.save()
+  g.strokeStyle=maColor;g.lineWidth=2.6;g.lineJoin='round';g.stroke()
+  g.restore()
+  label('MA5',left,121,11,maColor,true)
   if(stage<5)return
   rect(468,322,556,1,'#374451')
   label('VOL',left,339,11,muted,true)

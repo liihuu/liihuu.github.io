@@ -5,7 +5,7 @@ export const objects = {
   handheld: {label:'桌上的小游戏机，玩贪吃蛇',x:1.99,y:1.326,z:-.77,width:.43,height:.21,horizontal:true},
   portrait: {label:'桌面相框：查看 liihuu 的个人介绍和联系方式',x:2.13,y:1.4656,z:-1.43,width:.2632,height:.312,rake:.18},
   monitorSwitch: {label:'iMac 背面电源键',x:1.186,y:1.523,z:-1.496,width:.16,height:.14},
-  project: { x: .05, y: 2.246, z: -1.318, width: 2.24, height: 1.17 },
+  project: { x: .05, y: 2.106, z: -1.318, width: 2.24, height: 1.26 },
 }
 
 export const profile = {
