@@ -27,12 +27,6 @@ button:focus-visible, a:focus-visible { outline: 3px solid #f1b45a; outline-offs
   background: transparent; transform-origin: 0 0; touch-action: none;
 }
 .object-hit:focus-visible { box-shadow: inset 0 0 0 2px #ffe2a5; background: #ffe8bc0c }
-.monitor-switch-hit { display: grid; place-items: center; border-radius: 3px }
-.monitor-switch-hit::after {
-  content: ''; width: 18%; height: 7%; min-height: 1px;
-  border-radius: 1px; background: #bed6c9;
-}
-.monitor-switch-hit[aria-pressed="false"]::after { background: #988673 }
 .mood-indicator {
   position: absolute; z-index: 2; pointer-events: none; transform: translate(-50%, -100%);
   padding: 4px 7px; border: 1px solid #f3d58e; border-radius: 999px;

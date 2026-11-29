@@ -1,4 +1,6 @@
 // ANSI tenkeyless layout. Widths and gaps are in standard key units.
+export const keyTravel=.011
+
 const groups=[
   [[0,['Esc']],[2,['F1','F2','F3','F4']],[6.5,['F5','F6','F7','F8']],
     [11,['F9','F10','F11','F12']],[15.4,['PrtSc','ScrLk','Pause']]],
@@ -16,7 +18,7 @@ export const keyboardKeys=groups.flatMap((row,r)=>row.flatMap(([start,keys])=>{
   return keys.map(key=>{
     const [label,width]=Array.isArray(key)?key:[key,1]
     const atlasX=1090+Math.round(column*48), atlasY=1264+r*34
-    const color=label==='Esc'?'#ca8869':(width!==1 || r===0 || column>=15)?'#b9bdad':'#dddacb'
+    const color=label==='Esc'?'#a8b6a2':(width!==1 || r===0 || column>=15)?'#d9d9ce':'#eeeae0'
     const cap={label,row:r,column,width,color,atlasX,atlasY}
     column+=width
     return cap

@@ -1,3 +1,5 @@
+import { keyTravel } from './keyboardLayout'
+
 // Sample the same keystrokes that reveal the code. The forearm carries most of
 // the reach while the striking finger closes the last gap to the moving cap.
 const ease=value=>{
@@ -33,7 +35,7 @@ export function createTypingMotion(mesh,parts,update,moveKey){
         // The thumb strikes the near half of the space bar, below its hand.
         const x=stroke.finger===4?Math.max(key.x-.24,Math.min(key.x+.24,tip[0])):key.x
         poses.push({finger:stroke.finger,dx:x-tip[0],dz:key.z-tip[2],reach,flex,press,
-          drop:tip[1]-.009-1.3805})
+          drop:tip[1]-.009-key.y})
         if(press)keyPressure.set(key,Math.max(keyPressure.get(key)??0,press))
       }
       if(!poses.length && !hand.moving)continue
@@ -50,7 +52,7 @@ export function createTypingMotion(mesh,parts,update,moveKey){
         const pose=poses.find(p=>p.finger===part.finger)
         const fingerX=pose?pose.dx*.22*pose.reach:0
         const fingerZ=pose?pose.dz*.22*pose.reach:0
-        const fingerY=pose ? .014*(pose.reach-pose.flex)-(pose.drop-.005)*pose.flex-.026*pose.press : 0
+        const fingerY=pose ? .014*(pose.reach-pose.flex)-(pose.drop-.005)*pose.flex-keyTravel*pose.press : 0
         for(let i=0;i<base.length;i+=12){
           const k=part.start+i,w=weights[i/12],joint=base[i+11]
           mesh[k]=base[i]+w*dx*carry+joint*fingerX

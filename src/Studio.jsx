@@ -105,7 +105,7 @@ const fragmentSource = `
     float beam=exp(-dot(radial,radial)/(spread*spread))*
       smoothstep(-.13,.0,axial)/(1.+.48*axial*axial);
     float bounce=1./(1.+2.7*dot(lamp,lamp));
-    vec3 monitor=(world-vec3(.05,2.12,-1.25))*vec3(.69,.94,.72);
+    vec3 monitor=(world-vec3(.05,1.937,-1.25))*vec3(.69,.94,.72);
     float glow=1./(1.+1.4*dot(monitor,monitor));
     vec3 moon=(world-vec3(-2.84,2.12,-.08))*vec3(.64,.66,.54);
     float moonlight=.65/(1.+dot(moon,moon));
@@ -269,7 +269,7 @@ function softwareRenderer (canvas, vertices, atlas) {
           const edge=Math.min(sz+1.34,1.18-sz,hy-1.18,2.92-hy)
           const bar=Math.min(Math.abs(sz+.08),Math.abs(hy-2.24))
           const sun=smoothstep(-blur,blur,edge)*(.28+.72*smoothstep(.01,blur+.04,bar))*smoothstep(0,.12,travel)
-          const indirect=1/(1+(.40*travel)**2+(.59*(wy-2.12))**2+(.58*(wz+.08))**2)
+          const indirect=1/(1+(.40*travel)**2+(.59*(wy-1.937))**2+(.58*(wz+.08))**2)
           r=.74+.22*indirect+.46*sun
           g=.78+.21*indirect+.35*sun
           b=.82+.18*indirect+.20*sun
@@ -281,8 +281,8 @@ function softwareRenderer (canvas, vertices, atlas) {
           const spread=.19+.78*Math.max(axial,0)
           const beam=Math.exp(-radialSq/(spread*spread))*clamp(1+axial/.13,0,1)/(1+.48*axial*axial)
           const warm=lampPower*(beam+.6/(1+2.7*(lx*lx+ly*ly+lz*lz)))
-          const cool=screenPower/(1+1.4*((.69*(wx-.05))**2+(.94*(wy-2.12))**2+(.72*(wz+1.25))**2))
-          const moon=.65/(1+(.64*(wx+2.84))**2+(.66*(wy-2.12))**2+(.54*(wz+.08))**2)
+          const cool=screenPower/(1+1.4*((.69*(wx-.05))**2+(.94*(wy-1.937))**2+(.72*(wz+1.25))**2))
+          const moon=.65/(1+(.64*(wx+2.84))**2+(.66*(wy-1.937))**2+(.54*(wz+.08))**2)
           if(vertices[i+10]<-1.5){
             const bounce=lampPower/(1+2.7*(lx*lx+ly*ly+lz*lz))
             r+=(.23+.23*moon+.69*bounce+.12*cool-r)*night
@@ -704,7 +704,7 @@ export default function Studio () {
     </div>
     <div ref={mood} className="mood-indicator mood-indicator--hidden" aria-label="人物状态正常" aria-live="polite" />
     {interactiveFaces.map(([key,obj])=>
-      <button key={key} data-object-key={key} className={'object-hit'+(key==='monitorSwitch'?' monitor-switch-hit':'')} aria-label={obj.label} aria-pressed={['monitorSwitch','lampSwitch'].includes(key)?true:undefined} aria-haspopup={['handheld','portrait'].includes(key)?'dialog':undefined}
+      <button key={key} data-object-key={key} className="object-hit" aria-label={obj.label} aria-pressed={['monitorSwitch','lampSwitch'].includes(key)?true:undefined} aria-haspopup={['handheld','portrait'].includes(key)?'dialog':undefined}
         style={['handheld','monitorSwitch','lampSwitch','portrait'].includes(key)?undefined:{pointerEvents:'none'}}
         ref={el=>{hitAreas.current[key]=el}} onClick={()=>activateObject.current?.(key)} />
     )}

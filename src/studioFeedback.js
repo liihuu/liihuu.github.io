@@ -1,3 +1,4 @@
+import { keyTravel } from './keyboardLayout'
 // Pick the foremost triangle under the pointer, including geometry that can
 // hide an interactive part. The orthographic test uses the renderer's basis.
 export function pickPart(vertices,parts,view,x,y){
@@ -54,8 +55,13 @@ export function movePart(mesh,part,base,value){
     const k=part.start+i,x=base[i],y=base[i+1],z=base[i+2]
     switch(part.kind){
       case 'lampSwitch': mesh[k+1]=y-.004*value;break
-      case 'key': mesh[k+1]=y-.026*value;break
-      case 'mouse': mesh[k+1]=y-.014*value*Math.max(0,Math.min(1,(-.46-z)/.16));break
+      case 'key': mesh[k+1]=y-keyTravel*value;break
+      case 'mouse': {
+        const front=Math.max(0,Math.min(1,(-.42-z)/.22))
+        const travel=Math.max(0,Math.min(.006,(y-1.306)*.27))
+        mesh[k+1]=y-value*front*travel
+        break
+      }
       case 'drawer': mesh[k+2]=z+.91*value;break
       case 'book': mesh[k+2]=z+.09*value*Math.max(0,y-2.65)/.35;break
       case 'leaves': mesh[k]=x+.22*value*(z+1.98);mesh[k+2]=z-.09*value*(x-2.17);break

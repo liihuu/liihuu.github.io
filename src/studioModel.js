@@ -11,7 +11,7 @@ const cross = (a,b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]
 const unit = v => v.map(n => n/(Math.hypot(...v)||1))
 const rgb = hex => [1,3,5].map(i => parseInt(hex.slice(i,i+2),16)/255)
 
-export const clockCenter=[-.34,3.18,-2.17]
+export const clockCenter=[-.34,3.48,-2.17]
 
 export function studioModel (parts=[]) {
   const vertices = []
@@ -295,25 +295,34 @@ export function studioModel (parts=[]) {
       [pullY+.016,.258,.028,.009]],charcoal)
   }
   part('project')
-  // Cast foot, brushed upright and tilt bearing behind the display.
-  shell(.05,-1.43,[[1.306,.78,.44,.074],[1.319,.81,.46,.08],
-    [1.336,.79,.44,.076],[1.35,.70,.38,.067]],'#677276')
-  shell(.05,-1.52,[[1.348,.17,.12,.038],[1.74,.15,.10,.033],
-    [1.80,.18,.11,.035]],'#778185')
-  tube([-.09,1.77,-1.54],[.19,1.77,-1.54],.075,.075,'#41494d')
-  // The deeper rear cover tapers into a narrow metal perimeter and glass rebate.
-  shell(.05,-1.47,[[1.39,3.12,.075,.029],[1.42,3.23,.13,.045],
-    [2.775,3.23,.13,.045],[2.80,3.15,.082,.035]],'#363e42')
-  shell(.05,-1.389,[[1.39,3.15,.063,.024],[1.408,3.225,.072,.026],
-    [2.772,3.225,.072,.026],[2.79,3.17,.064,.025]],'#677074')
-  box(.05,2.098,-1.352,3.172,1.326,.012,'#191f23')
-  for(let slot=0;slot<26;slot++)
-    box(-.82+slot*.068,2.71,-1.537,.043,.035,.005,'#22292d')
+  // A bent sheet of aluminum sweeps from the broad foot to the rear hinge.
+  shell(.05,-1.42,[[1.297,.66,.46,.035],[1.313,.68,.47,.036],
+    [1.323,.66,.45,.031],[1.33,.43,.097,.022,-.161],
+    [1.36,.40,.069,.019,-.176],[1.42,.37,.053,.015,-.17],
+    [1.64,.29,.054,.015,-.092],[1.72,.30,.065,.018,-.067]],'#b5b9b7')
+  // Rounded silver case with a wider chin below the continuous glass face.
+  shell(.05,-1.427,[[1.430,2.273,.08,.035],[1.449,2.343,.119,.043],
+    [1.476,2.362,.13,.043],[2.862,2.362,.13,.043],
+    [2.888,2.343,.117,.041],[2.901,2.297,.087,.034]],'#b6bbb9')
+  shell(.05,-1.344,[[1.445,2.286,.042,.019],[1.459,2.324,.042,.019],
+    [1.477,2.338,.042,.019],[1.628,2.338,.042,.019]],'#c7cac6')
+  shell(.05,-1.343,[[1.627,2.338,.044,.020],[2.862,2.338,.044,.020],
+    [2.878,2.316,.044,.020],[2.884,2.289,.044,.020]],'#171b1d')
+  // Small dark inset emblem on the chin, with a separate leaf.
+  const emblem=(u,v)=>[.05+u*.046,1.536+v*.046,-1.322]
+  const apple=[[-.05,.67],[-.38,.79],[-.66,.66],[-.80,.39],[-.79,.04],
+    [-.65,-.39],[-.42,-.77],[-.20,-.86],[.05,-.76],[.32,-.85],[.53,-.73],
+    [.72,-.43],[.82,-.19],[.61,-.05],[.52,.17],[.55,.37],[.73,.56],
+    [.53,.73],[.29,.78]]
+  for(const [i,point] of apple.entries())tri([emblem(0,0),emblem(...point),
+    emblem(...apple[(i+1)%apple.length])],'#373c3b')
+  quad(emblem(.01,.81),emblem(.06,1.04),emblem(.42,1.25),emblem(.32,.94),'#373c3b')
+  tube([.05,2.853,-1.322],[.05,2.853,-1.317],.012,.011,'#40494e')
   surface('project',[0,0,1024,440])
   part('monitorSwitch')
   const power=objects.monitorSwitch
-  box(power.x,power.y,power.z-.005,.104,.022,.012,'#222c30')
-  box(power.x,power.y+.001,power.z,.091,.015,.008,'#4a5557')
+  tube([power.x,power.y,-1.481],[power.x,power.y,power.z],.032,.031,'#777e7b')
+  tube([power.x,power.y,power.z],[power.x,power.y,power.z-.002],.025,.025,'#acb2af')
   part('portrait')
   const portrait=objects.portrait
   const rim=.0136
@@ -343,33 +352,33 @@ export function studioModel (parts=[]) {
   const consoleStart=vertices.length
   // The bottom casting rolls under the lip. A narrow gasket separates the halves.
   shell(0,0,[[-.046,.606,depth-.038,.042],[-.037,.646,depth-.012,.052],
-    [-.023,.66,depth,.055]],'#77786b')
-  shell(0,0,[[-.023,.66,depth,.055],[-.019,.657,depth-.003,.054]],'#454b45')
+    [-.023,.66,depth,.055]],'#49434b')
+  shell(0,0,[[-.023,.66,depth,.055],[-.019,.657,depth-.003,.054]],'#342f36')
   shell(0,0,[[-.019,.658,depth-.002,.054],[-.009,.66,depth,.055],
-    [.002,.652,depth-.008,.052],[.008,.634,depth-.024,.047]],'#ddd6c2')
+    [.002,.652,depth-.008,.052],[.008,.634,depth-.024,.047]],'#94717a')
 
   // Smoked cover glass, a printed mask, and a reflective LCD under the glass.
-  shell(0,-.012,[[.0082,.381,.239,.029],[.012,.373,.231,.026]],'#555950')
+  shell(0,-.012,[[.0082,.381,.239,.029],[.012,.373,.231,.026]],'#5a4a50')
   shell(0,-.012,[[.012,.373,.231,.026],[.014,.368,.226,.024]],
     '#303a35',[1474,1514,360,220])
 
   // Set the rubber rocker and crowned action buttons into dark sockets.
-  tube([-.244,.008,0],[-.244,.010,0],.061,.059,'#a29f8f')
+  tube([-.244,.008,0],[-.244,.010,0],.061,.059,'#805f68')
   tube([-.244,.010,0],[-.244,.012,0],.052,.052,'#565953')
   for(const [w,d] of [[.101,.033],[.033,.101]]){
     shell(-.244,0,[[.012,w,d,.006],[.020,w,d,.006],
       [.024,w-.006,d-.006,.005]],'#363e3b')
   }
   for(const [x,z] of [[.217,.022],[.273,-.027]]){
-    tube([x,.008,z],[x,.011,z],.030,.029,'#897e71')
-    tube([x,.011,z],[x,.018,z],.024,.024,'#733d35')
-    tube([x,.018,z],[x,.024,z],.024,.021,'#ae6153')
+    tube([x,.008,z],[x,.011,z],.030,.029,'#72575f')
+    tube([x,.011,z],[x,.018,z],.024,.024,'#ac9c85')
+    tube([x,.018,z],[x,.024,z],.024,.021,'#ede0c9')
   }
   for(const x of [-.033,.033]){
-    shell(x,.125,[[.008,.041,.014,.006],[.011,.038,.012,.005]],'#817e71')
+    shell(x,.125,[[.008,.041,.014,.006],[.011,.038,.012,.005]],'#584a51')
   }
   for(let i=0;i<4;i++){
-    shell(.214+.015*i,.085,[[.0082,.007,.028,.003]],'#8d897b')
+    shell(.214+.015*i,.085,[[.0082,.007,.028,.003]],'#5d4953')
   }
   // Charging port on the near edge, visible at a low viewing angle.
   box(.008,-.022,depth/2,.064,.015,.002,'#424943')
@@ -381,28 +390,30 @@ export function studioModel (parts=[]) {
   }
 
   part('keyboard')
-  const pitch=.099,keyboardLeft=-1.23
-  shell(keyboardLeft+9.2*pitch,-.542,[[1.306,1.88,.652,.026],[1.337,1.88,.652,.026]],charcoal)
+  const pitch=.096,keyboardLeft=-1.18
+  const center=keyboardLeft+9.2*pitch, keyTop=1.363
+  shell(center,-.545,[[1.306,1.79,.616,.035],[1.313,1.827,.642,.042],
+    [1.329,1.827,.642,.042],[1.335,1.815,.630,.039]],'#babdb9')
   for(const {row,column,width,color,label,atlasX,atlasY} of keyboardKeys){
     const x=keyboardLeft+(column+width/2)*pitch
-    const z=-.799+row*pitch+(row>0?.026:0)
-    part('key',{label,x,z})
-    const base=width*pitch-.008,top=base-.012
-    shell(x,z,[[1.337,base,.091,.008],[1.348,base,.091,.008],[1.38,top,.079,.007]],color)
+    const z=-.797+row*pitch+(row>0?.024:0)
+    part('key',{label,x,y:keyTop,z})
+    const base=width*pitch-.009,top=base-.006
+    shell(x,z,[[1.335,base,.087,.011],[1.354,base,.087,.011],
+      [keyTop-.0005,top,.081,.010]],color)
     const half=top/2-.005
-    quad([x-half,1.3805,z+.032],[x+half,1.3805,z+.032],[x+half,1.3805,z-.032],[x-half,1.3805,z-.032],
+    quad([x-half,keyTop,z+.032],[x+half,keyTop,z+.032],[x+half,keyTop,z-.032],[x-half,keyTop,z-.032],
       '#ffffff',uv(atlasX+1,atlasY+1,width*48-2,32))
   }
   part('mouse')
-  // Longitudinal sections widen at the buttons, narrow at the grip and
-  // rise into the palm rest. The lower lip sits flat on the desk mat.
+  // A continuous touch surface arches gently toward the palm.
+  const mouseX=.91,mouseZ=-.49
   function mouseSurface(t,a){
-    const z=-.49-.179*Math.cos(t)
-    const envelope=Math.max(0,Math.sin(t))**.66
-    const waist=1-.11*Math.exp(-((t-1.38)**2)/.10)
-    const x=.91+.116*envelope*waist*Math.sin(a)
-    const rise=.067+.032*Math.exp(-((t-1.95)**2)/.43)
-    return [x,1.326+rise*envelope*Math.max(0,Math.cos(a))**.78,z]
+    const envelope=Math.max(0,Math.sin(t))**.74
+    const x=mouseX+.115*envelope*Math.sin(a)
+    const z=mouseZ-.19*Math.cos(t)
+    const rise=.066+.012*Math.sin(t-.7)
+    return [x,1.328+rise*envelope*Math.max(0,Math.cos(a))**.86,z]
   }
   const mouseRows=32,mouseCols=24
   const mouseMesh=Array.from({length:mouseRows+1},(_,i)=>
@@ -415,24 +426,33 @@ export function studioModel (parts=[]) {
   for(let i=0;i<mouseRows;i++){
     for(let j=0;j<mouseCols;j++){
       const a=mouseMesh[i][j],b=mouseMesh[i+1][j],c=mouseMesh[i+1][j+1],d=mouseMesh[i][j+1]
-      const color=i<15?'#dddccf':'#cbcbbd'
-      for(const face of [[a,b,c],[a,c,d]])tri(face.map(v=>v.point),color,face.map(v=>v.normal))
+      for(const face of [[a,b,c],[a,c,d]])tri(face.map(v=>v.point),'#ecebe2',face.map(v=>v.normal))
     }
     for(const j of [0,mouseCols]){
-      const a=mouseMesh[i][j].point,b=mouseMesh[i+1][j].point
-      quad(a,b,[b[0],1.307,b[2]],[a[0],1.307,a[2]],'#4d5552')
+      const edge=[mouseMesh[i][j].point,mouseMesh[i+1][j].point]
+      if(j===0)edge.reverse()
+      let previous=edge
+      for(const [y,scale,color] of [[1.324,.995,'#e1e1d8'],[1.321,.982,'#818682'],
+        [1.312,.958,'#babdb9'],[1.306,.90,'#a0a5a1']]){
+        const ring=edge.map(([x,,z])=>[mouseX+(x-mouseX)*scale,y,mouseZ+(z-mouseZ)*scale])
+        quad(previous[0],previous[1],ring[1],ring[0],color)
+        previous=ring
+      }
     }
   }
-  // Button gaps track the curved shell right up to its edges.
-  for(let i=0;i<15;i++)tube(mouseMesh[i][12].point,mouseMesh[i+1][12].point,.002,.002,charcoal)
-  for(let j=0;j<mouseCols;j++)tube(mouseMesh[15][j].point,mouseMesh[15][j+1].point,.0018,.0018,'#787c72')
-  const [wheelX,wheelY,wheelZ]=mouseSurface(1.09,0)
-  oval(wheelX,wheelY,wheelZ,.022,.009,.039,'#555c56')
-  oval(wheelX,wheelY+.006,wheelZ,.014,.021,.032,'#353d39')
-  for(let i=-2;i<=2;i++){
-    const z=i*.009
-    const y=wheelY+.006+.021*Math.sqrt(1-(z/.032)**2)
-    tube([wheelX-.005,y-.001,wheelZ+z],[wheelX+.005,y-.001,wheelZ+z],.0015,.0015,'#747a71')
+  // The button split follows the crown and meets the recessed wheel surround.
+  for(let i=1;i<14;i++){
+    const center=mouseCols/2
+    tube(mouseMesh[i][center].point,mouseMesh[i+1][center].point,.0016,.0016,'#95978f')
+  }
+  const [wheelX,wheelY,wheelZ]=mouseSurface(1.06,0)
+  oval(wheelX,wheelY,wheelZ,.024,.003,.041,'#686e68',0,-.23)
+  const axleY=wheelY-.024, radius=.038
+  tube([wheelX-.016,axleY,wheelZ],[wheelX+.016,axleY,wheelZ],radius,radius,'#424843')
+  for(let i=-3;i<=3;i++){
+    const angle=i*.29
+    const y=axleY+radius*Math.cos(angle), z=wheelZ+radius*Math.sin(angle)
+    tube([wheelX-.014,y,z],[wheelX+.014,y,z],.0016,.0016,'#7c8179')
   }
   part('cup')
   const [cupX,liquidY,cupZ]=drinkSurface

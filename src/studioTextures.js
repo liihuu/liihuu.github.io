@@ -337,8 +337,10 @@ export function makeAtlas (portrait) {
     g.fillStyle=color
     g.fillRect(atlasX,atlasY,w,34)
     g.fillStyle='#39413e'
-    g.font=(label.length>2?'bold 14px':'bold 20px')+' monospace'
-    g.fillText(label,atlasX+5,atlasY+23,w-10)
+    g.font=(label.length>2?'500 14px':'500 20px')+' system-ui, sans-serif'
+    g.textAlign='center'
+    g.fillText(label,atlasX+w/2,atlasY+23,w-6)
+    g.textAlign='start'
   }
   region(1472,1512,364,224,()=>{
     g.fillStyle='#26312e';g.fillRect(0,0,364,224)
