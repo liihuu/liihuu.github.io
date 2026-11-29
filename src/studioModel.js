@@ -100,22 +100,23 @@ export function studioModel (parts=[]) {
   const wood='#bb8157', edge='#98613f', baseboard='#bcb7aa', charcoal='#313d43', cream='#f0dbc1'
   const keyboardCase='#babdb9'
   // Continue the floor and walls past the camera so the viewport is inside the room.
-  for (let ix=0; ix<4; ix++) for (let iz=0; iz<4; iz++) {
-    const x=-3+6*ix, z=-2.25+4.5*iz
+  // At minimum pitch, the bottom corners can meet the floor over 50 units away.
+  const roomEnd=80, wallHeight=40
+  for (let x=-3; x<roomEnd; x+=6) for (let z=-2.25; z<roomEnd; z+=4.5) {
     quad([x,.03,z+4.5],[x+6,.03,z+4.5],[x+6,.03,z],[x,.03,z],'#ffffff',uv(32,684,960,768))
   }
   // Negative UVs select untextured materials. The second component selects the neutral lighting for wall finishes.
   const plasterColor='#d7d4c9'
   const wallFinishUV=Array(4).fill([-1,-2])
-  box(8.9,6,-2.28,24,12,.13,plasterColor,wallFinishUV)
+  box((roomEnd-3.1)/2,wallHeight/2,-2.28,roomEnd+3.1,wallHeight,.13,plasterColor,wallFinishUV)
   // Build the side wall around the opening so the glass can sit inside the reveal.
   function sideWall(bottom,top,left,right){
     box(-3.04,(bottom+top)/2,(left+right)/2,.13,top-bottom,right-left,plasterColor,wallFinishUV)
   }
-  sideWall(0,12,-2.5,-1.46)
-  sideWall(0,12,1.30,20.5)
+  sideWall(0,wallHeight,-2.5,-1.46)
+  sideWall(0,wallHeight,1.30,roomEnd)
   sideWall(0,1.08,-1.46,1.30)
-  sideWall(3.16,12,-1.46,1.30)
+  sideWall(3.16,wallHeight,-1.46,1.30)
   // Sweep one profile around the inside corner. Both runs share their mitre vertices.
   const wallX=-3.04+.13/2, wallZ=-2.28+.13/2
   const trimProfile=[[.03,.075],[.24,.075],[.255,.06],[.255,0]]
@@ -123,8 +124,8 @@ export function studioModel (parts=[]) {
     const [low,depth]=trimProfile[i-1], [high,nextDepth]=trimProfile[i]
     const corner=[wallX+depth,low,wallZ+depth]
     const nextCorner=[wallX+nextDepth,high,wallZ+nextDepth]
-    quad(corner,[20.9,low,corner[2]],[20.9,high,nextCorner[2]],nextCorner,baseboard,wallFinishUV)
-    quad([corner[0],low,20.5],corner,nextCorner,[nextCorner[0],high,20.5],baseboard,wallFinishUV)
+    quad(corner,[roomEnd,low,corner[2]],[roomEnd,high,nextCorner[2]],nextCorner,baseboard,wallFinishUV)
+    quad([corner[0],low,roomEnd],corner,nextCorner,[nextCorner[0],high,roomEnd],baseboard,wallFinishUV)
   }
 
   function surface(key, texture) {

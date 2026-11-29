@@ -154,7 +154,8 @@ export default function Studio ({ initialTheme }) {
         const matrix=[a,-b*d,b*c,0,c,d,-b,-a*d,a*c]
         const aspect=w/h
         const span=6.05+.65*clamp((aspect-.8)/.6,0,1)
-        const size=Math.min(w/span,h/5.12)
+        // Bound the visible room span even in unusually tall or wide windows.
+        const size=Math.max(Math.min(w/span,h/5.12),w/20,h/20)
         const floorMoved=!motion.matches && floor.step(Math.min(.25,(now-lastDraw)/1000))
         view={matrix,centre,unit:size/ratio,width:w/ratio,height:h/ratio}
         if(dirty || floorMoved){
