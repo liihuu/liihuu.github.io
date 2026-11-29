@@ -1,7 +1,7 @@
 :root {
   font-family: "DM Sans", "Helvetica Neue", "PingFang SC", "Microsoft YaHei", sans-serif;
-  --paper: #f5ead6; --ink: #32473e;
-  color: var(--ink); background: #b3bcaa;
+  color: #32473e;
+  background: #b3bcaa;
   -webkit-font-smoothing: antialiased;
 }
 * { box-sizing: border-box }

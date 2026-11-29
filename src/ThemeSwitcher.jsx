@@ -1,5 +1,3 @@
-import React from 'react'
-
 export default function ThemeSwitcher ({theme,onChange}) {
   const dark=theme==='dark'
   return <button type="button" className="theme-toggle" role="switch"

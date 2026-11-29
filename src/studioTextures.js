@@ -253,13 +253,10 @@ export function drawChartPreview(g,stage,time=0){
   label('VOL',left,339,11,muted,true)
 }
 
-export { createWindowSky } from './windowView'
-
 export function makeAtlas (portrait) {
   const atlas=document.createElement('canvas')
   atlas.width=atlas.height=2048
   const g=atlas.getContext('2d')
-  drawScreen(g)
   // Static surfaces stay resident while the window texture changes.
   function region (x,y,w,h,draw) {
     g.save();g.translate(x,y);g.beginPath();g.rect(0,0,w,h);g.clip();draw();g.restore()
