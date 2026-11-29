@@ -155,7 +155,7 @@ export function createWindowSky(){
   const day=district(false),night=district(true)
   const dusk=surface(),duskContext=dusk.getContext('2d')
   let previous=''
-  function draw(ctx,scene,dark,time,view,progress){
+  function draw(ctx,scene,dark,time,view){
     ctx.drawImage(scene.sky,-margin+view*5,0)
     const middle=-margin+view*24
     ctx.drawImage(scene.blocks,middle,0)
@@ -195,27 +195,16 @@ export function createWindowSky(){
     }
     ctx.drawImage(scene.curbLamps,middle,0)
     ctx.drawImage(scene.near,-margin+view*43,0)
-    if(progress>=0){
-      ctx.save()
-      ctx.globalAlpha=Math.min(1,progress*8,(1-progress)*8)
-      ctx.strokeStyle=dark?'#b4bfce':'#5c747b'
-      for(let i=0;i<3;i++){
-        const bx=220+progress*430-i*16,by=154-progress*35+i*6,wing=Math.sin(progress*48+i)*3
-        ctx.beginPath();ctx.moveTo(bx-5,by+wing);ctx.quadraticCurveTo(bx-2,by-2,bx,by+1)
-        ctx.quadraticCurveTo(bx+2,by-2,bx+5,by+wing);ctx.stroke()
-      }
-      ctx.restore()
-    }
   }
-  return {canvas,paint(phase,progress=-1,seconds=0,orbit=0){
+  return {canvas,paint(phase,seconds=0,orbit=0){
     const tick=Math.floor(seconds*18),view=Math.round(Math.max(-1,Math.min(1,orbit))*100)/100
-    const key=[phase,Math.floor(progress*72),tick,view].join('/')
+    const key=[phase,tick,view].join('/')
     if(previous===key)return false
     previous=key
-    if(phase<1)draw(g,day,false,tick/18,view,progress)
-    if(phase===1)draw(g,night,true,tick/18,view,progress)
+    if(phase<1)draw(g,day,false,tick/18,view)
+    if(phase===1)draw(g,night,true,tick/18,view)
     else if(phase>0){
-      draw(duskContext,night,true,tick/18,view,progress)
+      draw(duskContext,night,true,tick/18,view)
       g.globalAlpha=phase;g.drawImage(dusk,0,0);g.globalAlpha=1
     }
     return true

@@ -62,6 +62,7 @@ export function movePart(mesh,part,base,value){
         mesh[k+1]=y-value*front*travel
         break
       }
+      case 'windowSash': mesh[k+2]=z+part.travel*value;break
       case 'drawer': mesh[k+2]=z+.91*value;break
       case 'book': mesh[k+2]=z+.09*value*Math.max(0,y-2.65)/.35;break
       case 'leaves': mesh[k]=x+.22*value*(z+1.98);mesh[k+2]=z-.09*value*(x-2.17);break

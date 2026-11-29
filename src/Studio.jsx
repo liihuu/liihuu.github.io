@@ -181,14 +181,14 @@ function gpuRenderer (canvas, vertices, atlas) {
   return {
     screenScale,
     update(start,data){gl.bufferSubData(gl.ARRAY_BUFFER,start*4,data)},
-    draw (matrix,sx,sy,night,editor,lampPower,screenPower,skyEvent,floor,seconds) {
+    draw (matrix,sx,sy,night,editor,lampPower,screenPower,floor,seconds) {
       if(editor){
         gl.activeTexture(gl.TEXTURE2)
         gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,editor)
         gl.generateMipmap(gl.TEXTURE_2D)
         gl.activeTexture(gl.TEXTURE1)
       }
-      if(windowSky.paint(night,skyEvent,seconds,matrix[6]+Math.sin(HOME.yaw)))gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,windowSky.canvas)
+      if(windowSky.paint(night,seconds,matrix[6]+Math.sin(HOME.yaw)))gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,windowSky.canvas)
       gl.viewport(0,0,canvas.width,canvas.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
       gl.uniformMatrix3fv(uniforms.camera,false,matrix)
       gl.uniform2f(uniforms.scale,sx,sy);gl.uniform1f(uniforms.night,night)
@@ -208,9 +208,9 @@ function softwareRenderer (canvas, vertices, atlas) {
   const pixels=atlas.getContext('2d').getImageData(0,0,atlas.width,atlas.height).data
   const sky=createWindowSky()
   let editorPixels,skyPixels
-  return function draw(matrix,sx,sy,night,editor,lampPower,screenPower,skyEvent,floor,seconds) {
+  return function draw(matrix,sx,sy,night,editor,lampPower,screenPower,floor,seconds) {
     if(editor)editorPixels=editor.getContext('2d').getImageData(0,0,1024,440).data
-    if(sky.paint(night,skyEvent,seconds,matrix[6]+Math.sin(HOME.yaw)))skyPixels=sky.canvas.getContext('2d').getImageData(0,0,sky.canvas.width,sky.canvas.height).data
+    if(sky.paint(night,seconds,matrix[6]+Math.sin(HOME.yaw)))skyPixels=sky.canvas.getContext('2d').getImageData(0,0,sky.canvas.width,sky.canvas.height).data
     const w=canvas.width,h=canvas.height
     const image=ctx.createImageData(w,h), depth=new Float32Array(w*h).fill(-Infinity)
     function project(i) {
@@ -453,7 +453,7 @@ export default function Studio () {
     let drag,frame=0,visible=true,lastDraw=-100,dirty=true
     const motion=window.matchMedia('(prefers-reduced-motion: reduce)')
     let view,audio,lampPower=1,screenPower=1
-    const active=new Map(),drawers=new Map()
+    const active=new Map(),slideTargets=new Map()
     function updateClockHands(){
       const node=clockHands.current
       if(!node)return
@@ -467,7 +467,6 @@ export default function Studio () {
     }
     updateClockHands()
     const clockTimer=window.setInterval(updateClockHands,250)
-    let windowEventStart=-Infinity,windowEventTimer
     function activate(part){
       if(!part)return
       if(part.kind==='handheld'){setArcade(true);return}
@@ -475,7 +474,7 @@ export default function Studio () {
       if(part.kind==='lamp')return
       if(part.kind==='chairBase')part=parts.find(p=>p.kind==='chair')
       if(part.kind==='portrait'){dialog.current.showModal();return}
-      const kind=part.kind
+      const kind=part.kind==='windowSash'?'window':part.kind
       const Audio=window.AudioContext || window.webkitAudioContext
       if(Audio){
         audio??=new Audio()
@@ -483,11 +482,6 @@ export default function Studio () {
         playContact(audio,kind,part.note)
       }
       if(kind==='ball')floor.activate(motion.matches)
-      if(kind==='window'){
-        windowEventStart=performance.now()
-        clearTimeout(windowEventTimer)
-        windowEventTimer=setTimeout(refresh,3600)
-      }
       if(kind==='lampSwitch'){
         lampPower=1-lampPower
         hitAreas.current.lampSwitch.setAttribute('aria-pressed',String(Boolean(lampPower)))
@@ -504,13 +498,15 @@ export default function Studio () {
         if(mood.current)mood.current.textContent=screenPower?'':'😠'
         mood.current?.setAttribute('aria-label',screenPower?'人物现在很开心，显示器已打开':'人物现在很生气，显示器已关闭')
       }
+      if(kind==='window')part=parts.find(p=>p.kind==='windowSash')
       if(kind==='pot')part=parts.find(p=>p.kind==='leaves')
-      if(['key','mouse','lampSwitch','drawer','leaves','cup','chair','book'].includes(part.kind)){
+      if(['key','mouse','lampSwitch','drawer','windowSash','leaves','cup','chair','book'].includes(part.kind)){
         const prior=active.get(part)
         part.base??=model.slice(part.start,part.end)
-        const from=prior?.value ?? drawers.get(part) ?? 0
-        const to=part.kind==='drawer'?1-(drawers.get(part) || 0):0
-        if(part.kind==='drawer')drawers.set(part,to)
+        const from=prior?.value ?? slideTargets.get(part) ?? 0
+        const sliding=part.kind==='drawer' || part.kind==='windowSash'
+        const to=sliding?1-(slideTargets.get(part) || 0):0
+        if(sliding)slideTargets.set(part,to)
         active.set(part,{start:performance.now(),from,to,value:from})
       }
       refresh()
@@ -580,9 +576,9 @@ export default function Studio () {
         for(const [part,state] of active){
           const t=Math.max(0,(now-state.start)/1000)
           const mechanical=['key','mouse','lampSwitch'].includes(part.kind)
-          const duration=mechanical?.22:part.kind==='drawer'?.36:1.1
-          const progress=motion.matches?1:Math.min(t/duration,1)
-          if(part.kind==='drawer'){
+          const duration=part.kind==='windowSash'?.65*Math.abs(state.to-state.from):mechanical?.22:part.kind==='drawer'?.36:1.1
+          const progress=motion.matches || duration===0?1:Math.min(t/duration,1)
+          if(part.kind==='drawer' || part.kind==='windowSash'){
             state.value=state.from+(state.to-state.from)*progress*progress*(3-2*progress)
           }else if(progress===1){state.value=0}
           else if(part.kind==='cup'){
@@ -597,9 +593,7 @@ export default function Studio () {
         }
         animateTyping(screenPower && !motion.matches?typing:null,active)
         view={matrix,centre,unit:size/ratio,width:w/ratio,height:h/ratio}
-        const elapsed=(now-windowEventStart)/3600
-        const skyEvent=elapsed>=0 && elapsed<1 ? (motion.matches ? .5 : elapsed) : -1
-        render(matrix,2*size/w,2*size/h,night,changed?editor:null,lampPower,screenPower,skyEvent,floor.poses,motion.matches?0:(now-typingStart)/1000)
+        render(matrix,2*size/w,2*size/h,night,changed?editor:null,lampPower,screenPower,floor.poses,motion.matches?0:(now-typingStart)/1000)
         paintSteam(motion.matches?0:now/1000)
         if(loading){
           document.getElementById('root').inert=false
@@ -672,7 +666,6 @@ export default function Studio () {
       surface.removeEventListener('click',preventDragClick,true)
       canvas.removeEventListener('lostpointercapture',release);canvas.removeEventListener('keydown',key)
       motion.removeEventListener('change',refresh);document.removeEventListener('visibilitychange',refresh)
-      clearTimeout(windowEventTimer)
       window.clearInterval(clockTimer)
     }
   },[portrait])

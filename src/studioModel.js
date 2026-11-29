@@ -162,24 +162,32 @@ export function studioModel (parts=[]) {
   const trackInset=.012
   // The exposed track and horizontal sash together match the width of a stile.
   const railWidth=sashWidth-trackInset
-  const rearSashX=glassX+.029, frontSashX=frontX-.022
-  function slidingSash(x,start,end,color){
+  const sashDepth=.034, sealDepth=.005
+  const frontSashX=frontX-.022, rearSashX=frontSashX-sashDepth-sealDepth
+  for(const x of [rearSashX,frontSashX]){
     for(const y of [lowerTrack,upperTrack]){
       box(x,y,meetingZ,.032,2*trackInset,innerRight-innerLeft,'#797c79')
     }
+  }
+  function slidingSash(x,start,end,color){
     const low=lowerTrack+trackInset, high=upperTrack-trackInset
     for(const z of [start+sashWidth/2,end-sashWidth/2]){
-      box(x,(low+high)/2,z,.034,high-low,sashWidth,color)
+      box(x,(low+high)/2,z,sashDepth,high-low,sashWidth,color)
     }
     for(const y of [low+railWidth/2,high-railWidth/2]){
-      box(x,y,(start+end)/2,.034,railWidth,end-start-2*sashWidth,color)
+      box(x,y,(start+end)/2,sashDepth,railWidth,end-start-2*sashWidth,color)
     }
   }
-  slidingSash(rearSashX,innerLeft,meetingZ+.044,'#979a96')
-  slidingSash(frontSashX,meetingZ-.044,innerRight,'#c0c1bc')
+  const jambInset=.006, sashStart=meetingZ-sashWidth/2
+  slidingSash(rearSashX,innerLeft-jambInset,meetingZ+sashWidth/2,'#979a96')
+  // A continuous seal bridges the two meeting stiles when the sash is shut.
+  box((frontSashX+rearSashX)/2,(bottom+top)/2,meetingZ,sealDepth,
+    upperTrack-lowerTrack-2*trackInset,sashWidth-.004,'#666963')
+  part('windowSash',{travel:innerLeft-jambInset-sashStart})
+  slidingSash(frontSashX,sashStart,innerRight+jambInset,'#c0c1bc')
 
   // The pull stands clear of the room-side meeting stile for finger clearance.
-  const pullZ=meetingZ-.044+sashWidth/2, pullY=2.04
+  const pullZ=sashStart+sashWidth/2, pullY=2.04
   for(const y of [pullY-.088,pullY+.088]){
     box(frontSashX+.041,y,pullZ,.050,.028,.035,pullFinish)
   }
