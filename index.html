@@ -16,6 +16,7 @@
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
     <meta name="theme-color" content="#020208" />
     <link rel="canonical" href="https://liihuu.me/" />
+    <link rel="preload" as="image" href="/avatar.jpg" />
     <link rel="icon" type="image/jpeg" href="/avatar.jpg" />
     <link rel="apple-touch-icon" href="/avatar.jpg" />
     <link rel="manifest" href="/manifest.json" />
@@ -102,6 +103,7 @@
         if (!(event.target instanceof HTMLScriptElement) && !event.error) return
         const loading = document.getElementById('page-loading')
         if (!loading) return
+        loading.dataset.failed = 'true'
         loading.querySelector('label').textContent = '工作室加载失败'
         loading.querySelector('progress').hidden = true
         loading.querySelector('button').hidden = false
@@ -121,7 +123,8 @@
   </head>
   <body>
     <div id="page-loading">
-      <label for="loading-progress">正在加载工作室…</label>
+      <div class="loading-monitor" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <label role="status" for="loading-progress">正在加载工作室…</label>
       <progress id="loading-progress"></progress>
       <button type="button" hidden onclick="location.reload()">重新加载</button>
     </div>
@@ -133,16 +136,25 @@
         }))
         const bar = document.getElementById('loading-progress')
         if (!pending.size || !window.PerformanceObserver) return
+        if (!PerformanceObserver.supportedEntryTypes?.includes('resource')) return
         bar.max = [...pending.values()].reduce((total, size) => total + size, 0)
         bar.value = 0
         const observer = new PerformanceObserver(list => {
+          if (!bar.isConnected || bar.parentElement.dataset.failed) {
+            observer.disconnect()
+            return
+          }
           for (const entry of list.getEntries()) {
             const url = new URL(entry.name)
             if (url.origin !== location.origin || !pending.has(url.pathname)) continue
             bar.value += pending.get(url.pathname)
             pending.delete(url.pathname)
           }
-          if (!pending.size) observer.disconnect()
+          if (!pending.size) {
+            bar.labels[0].textContent = '正在布置工作室…'
+            bar.removeAttribute('value')
+            observer.disconnect()
+          }
         })
         observer.observe({ type: 'resource', buffered: true })
       })()

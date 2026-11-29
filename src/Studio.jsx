@@ -226,8 +226,15 @@ export default function Studio ({ initialTheme }) {
         paintSteam(motion.matches?0:now/1000)
         if(loading){
           document.getElementById('root').inert=false
-          loading.remove()
+          const overlay=loading
           loading=null
+          overlay.inert=true
+          overlay.style.pointerEvents='none'
+          if(motion.matches)overlay.remove()
+          else {
+            const fade=overlay.animate([{opacity:1},{opacity:0}],{duration:220,easing:'ease-out',fill:'forwards'})
+            fade.finished.then(()=>overlay.remove(),()=>overlay.remove())
+          }
         }
         lastDraw=now;dirty=false
       }
