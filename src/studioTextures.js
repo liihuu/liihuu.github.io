@@ -40,7 +40,6 @@ const completedAt = chartSteps.map((step) => editorSource.indexOf(step) + step.l
 export function chartStage(count) {
   return completedAt.filter((end) => count >= end).length
 }
-const firstTypedCharacter = editorSource.indexOf('chart.createIndicator')
 const strokes = []
 let elapsed = 200
 const shifted = {
@@ -57,7 +56,7 @@ const shifted = {
   ' ': '',
   '\n': 'Enter',
 }
-for (const character of editorSource.slice(firstTypedCharacter)) {
+for (const character of editorSource) {
   const label = shifted[character] ?? character.toUpperCase()
   const left = '12345QWERTASDFGZXCVB'.includes(label) && label !== ''
   const side = left ? -1 : 1
@@ -81,7 +80,7 @@ export function typingFrame(time) {
   for (let i = next - 1; i >= 0 && phase - strokes[i].time < 320; i--) nearby.unshift(strokes[i])
   for (let i = next; i < strokes.length && strokes[i].time - phase < 320; i++)
     nearby.push(strokes[i])
-  return { count: firstTypedCharacter + next, phase, nearby }
+  return { count: next, phase, nearby }
 }
 
 function screenBrush(g) {
