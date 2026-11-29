@@ -105,7 +105,7 @@ const fragmentSource = `
     float beam=exp(-dot(radial,radial)/(spread*spread))*
       smoothstep(-.13,.0,axial)/(1.+.48*axial*axial);
     float bounce=1./(1.+2.7*dot(lamp,lamp));
-    vec3 monitor=(world-vec3(.05,1.797,-1.25))*vec3(.69,.94,.72);
+    vec3 monitor=(world-vec3(.05,1.887,-1.25))*vec3(.69,.94,.72);
     float glow=1./(1.+1.4*dot(monitor,monitor));
     vec3 moon=(world-vec3(-2.84,2.12,-.08))*vec3(.64,.66,.54);
     float moonlight=.65/(1.+dot(moon,moon));
@@ -281,7 +281,7 @@ function softwareRenderer (canvas, vertices, atlas) {
           const spread=.19+.78*Math.max(axial,0)
           const beam=Math.exp(-radialSq/(spread*spread))*clamp(1+axial/.13,0,1)/(1+.48*axial*axial)
           const warm=lampPower*(beam+.6/(1+2.7*(lx*lx+ly*ly+lz*lz)))
-          const cool=screenPower/(1+1.4*((.69*(wx-.05))**2+(.94*(wy-1.797))**2+(.72*(wz+1.25))**2))
+          const cool=screenPower/(1+1.4*((.69*(wx-.05))**2+(.94*(wy-1.887))**2+(.72*(wz+1.25))**2))
           const moon=.65/(1+(.64*(wx+2.84))**2+(.66*(wy-1.937))**2+(.54*(wz+.08))**2)
           if(vertices[i+10]<-1.5){
             const bounce=lampPower/(1+2.7*(lx*lx+ly*ly+lz*lz))

@@ -299,20 +299,38 @@ export function studioModel (parts=[]) {
   shell(.05,-1.42,[[1.297,.66,.46,.035],[1.313,.68,.47,.036],
     [1.323,.66,.45,.031],[1.33,.43,.097,.022,-.161],
     [1.36,.40,.069,.019,-.176],[1.42,.37,.053,.015,-.17],
-    [1.64,.29,.054,.015,-.092],[1.72,.30,.065,.018,-.067]],'#b5b9b7')
+    [1.730,.29,.054,.015,-.092],[1.810,.30,.065,.018,-.067]],'#b5b9b7')
   // The rear housing follows the narrow glass bezel on all four sides.
-  shell(.05,-1.427,[[1.430,2.297,.087,.034],[1.443,2.343,.117,.041],
-    [1.469,2.362,.13,.043],[2.767,2.362,.13,.043],
-    [2.793,2.343,.117,.041],[2.806,2.297,.087,.034]],'#b6bbb9')
-  shell(.05,-1.343,[[1.430,2.289,.044,.020],[1.436,2.316,.044,.020],
-    [1.452,2.338,.044,.020],[2.767,2.338,.044,.020],
-    [2.783,2.316,.044,.020],[2.789,2.289,.044,.020]],'#171b1d')
-  tube([.05,2.758,-1.322],[.05,2.758,-1.317],.012,.011,'#40494e')
+  shell(.05,-1.427,[[1.520,2.297,.087,.034],[1.533,2.343,.117,.041],
+    [1.559,2.362,.13,.043],[2.857,2.362,.13,.043],
+    [2.883,2.343,.117,.041],[2.896,2.297,.087,.034]],'#b6bbb9')
+  // Offset the glass outline in its own plane, including around each corner.
+  const rimWidth=.043, glassRadius=.036
+  const panelY=(1.520+2.879)/2
+  const glass=[],outerEdge=[],rearLip=[]
+  for(let corner=0;corner<4;corner++){
+    const cx=.05+(corner===0 || corner===3?1:-1)*(2.338/2-glassRadius)
+    const cy=panelY+(corner<2?1:-1)*((2.879-1.520)/2-glassRadius)
+    for(let segment=0;segment<=8;segment++){
+      const angle=(corner+segment/8)*Math.PI/2
+      const point=(r,z)=>[cx+r*Math.cos(angle),cy+r*Math.sin(angle),z]
+      glass.push(point(glassRadius,-1.321))
+      outerEdge.push(point(glassRadius+rimWidth,-1.321))
+      rearLip.push(point(glassRadius+rimWidth-.005,-1.373))
+    }
+  }
+  for(let i=0;i<glass.length;i++){
+    const j=(i+1)%glass.length
+    tri([[.05,panelY,-1.321],glass[i],glass[j]],'#171b1d')
+    quad(glass[i],outerEdge[i],outerEdge[j],glass[j],'#c5c9c7')
+    quad(outerEdge[i],rearLip[i],rearLip[j],outerEdge[j],'#aeb4b2')
+  }
+  tube([.05,2.848,-1.322],[.05,2.848,-1.317],.012,.011,'#40494e')
   surface('project',[0,0,1024,440])
   part('monitorSwitch')
   const power=objects.monitorSwitch
-  tube([power.x,power.y,-1.481],[power.x,power.y,power.z],.032,.031,'#777e7b')
-  tube([power.x,power.y,power.z],[power.x,power.y,power.z-.002],.025,.025,'#acb2af')
+  tube([power.x,power.y,-1.321],[power.x,power.y,power.z],.018,.017,'#59605f')
+  tube([power.x,power.y,power.z],[power.x,power.y,power.z+.002],.014,.014,'#989f9c')
   part('portrait')
   const portrait=objects.portrait
   const rim=.0136
