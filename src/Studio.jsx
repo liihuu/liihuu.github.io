@@ -446,13 +446,19 @@ export default function Studio () {
     let previousCount=-1,previousStage=-1
     let night=getStoredTheme()==='dark'?1:0
     let startNight=night,targetNight=night,started=0
+    let lampPower=night
+    function setLampPower(power){
+      lampPower=power
+      hitAreas.current.lampSwitch.setAttribute('aria-pressed',String(Boolean(power)))
+    }
     changeLighting.current=next=>{
+      setLampPower(next)
       startNight=night;targetNight=next;started=performance.now();refresh()
     }
     let {yaw,pitch}=HOME
     let drag,frame=0,visible=true,lastDraw=-100,dirty=true
     const motion=window.matchMedia('(prefers-reduced-motion: reduce)')
-    let view,audio,lampPower=1,screenPower=1
+    let view,audio,screenPower=1
     const active=new Map(),slideTargets=new Map()
     function updateClockHands(){
       const node=clockHands.current
@@ -483,8 +489,7 @@ export default function Studio () {
       }
       if(kind==='ball')floor.activate(motion.matches)
       if(kind==='lampSwitch'){
-        lampPower=1-lampPower
-        hitAreas.current.lampSwitch.setAttribute('aria-pressed',String(Boolean(lampPower)))
+        setLampPower(1-lampPower)
       }
       if(kind==='monitorSwitch'){
         screenPower=1-screenPower
@@ -683,7 +688,7 @@ export default function Studio () {
     </div>
     <div ref={mood} className="mood-indicator mood-indicator--hidden" aria-label="人物状态正常" aria-live="polite" />
     {interactiveFaces.map(([key,obj])=>
-      <button key={key} data-object-key={key} className="object-hit" aria-label={obj.label} aria-pressed={['monitorSwitch','lampSwitch'].includes(key)?true:undefined} aria-haspopup={['handheld','portrait'].includes(key)?'dialog':undefined}
+      <button key={key} data-object-key={key} className="object-hit" aria-label={obj.label} aria-pressed={key==='lampSwitch'?theme==='dark':key==='monitorSwitch'?true:undefined} aria-haspopup={['handheld','portrait'].includes(key)?'dialog':undefined}
         style={['handheld','monitorSwitch','lampSwitch','portrait'].includes(key)?undefined:{pointerEvents:'none'}}
         ref={el=>{hitAreas.current[key]=el}} onClick={()=>activateObject.current?.(key)} />
     )}
