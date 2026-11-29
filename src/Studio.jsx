@@ -80,18 +80,10 @@ const fragmentSource = `
       gl_FragColor=vec4(emission+glass*vec3(.83,.92,1.),1.);
       return;
     }
-    // Trace sunlight back to the opening and its two wooden crossbars.
-    float travel = world.x+2.84;
-    vec2 sash = vec2(world.z+.36*travel, world.y+.43*travel);
-    // The edges of the projected frame soften farther from the glass.
-    float blur=.035+.055*max(travel,0.);
-    vec2 edge=min(sash-vec2(-1.34,1.18),vec2(1.18,2.92)-sash);
-    float opening=smoothstep(-blur,blur,min(edge.x,edge.y));
-    float bar=min(abs(sash.x+.08),abs(sash.y-2.24));
-    float sun=opening*mix(.28,1.,smoothstep(.01,blur+.04,bar))*smoothstep(0.,.12,travel);
     vec3 windowOffset=(world-vec3(-2.84,2.12,-.08))*vec3(.40,.59,.58);
     float indirect=1./(1.+dot(windowOffset,windowOffset));
-    vec3 daylight=base*(vec3(.74,.78,.82)+indirect*vec3(.22,.21,.18)+sun*vec3(.46,.35,.20));
+    vec3 n=surfaceNormal/max(length(surfaceNormal),.001);
+    vec3 daylight=base*(vec3(.74,.78,.82)+indirect*vec3(.22,.24,.21));
     float wall = 1.-smoothstep(.05,.25,abs(world.z+2.21));
     vec2 shadow=(world.xy-vec2(.14,1.92))/vec2(1.65,.82);
     daylight *= 1.-.24*wall*exp(-dot(shadow,shadow));
@@ -105,12 +97,12 @@ const fragmentSource = `
     float beam=exp(-dot(radial,radial)/(spread*spread))*
       smoothstep(-.13,.0,axial)/(1.+.48*axial*axial);
     float bounce=1./(1.+2.7*dot(lamp,lamp));
-    vec3 monitor=(world-vec3(.05,1.887,-1.25))*vec3(.69,.94,.72);
-    float glow=1./(1.+1.4*dot(monitor,monitor));
+    vec3 monitor=(world-vec3(${objects.project.x},${objects.project.y},${objects.project.z}))*vec3(.69,.94,.72);
+    float glow=smoothstep(-.025,.35,world.z - ${objects.project.z})/(1.+1.4*dot(monitor,monitor));
     vec3 moon=(world-vec3(-2.84,2.12,-.08))*vec3(.64,.66,.54);
     float moonlight=.65/(1.+dot(moon,moon));
     vec3 lamplight=base*(vec3(.19,.25,.38)+moonlight*vec3(.19,.29,.48)+
-      lampPower*(beam+.60*bounce)*vec3(1.25,.80,.34)+glow*vec3(.31,.57,.63)*screenPower);
+      lampPower*(beam+.60*bounce)*vec3(1.03,.84,.58)+glow*vec3(.32,.43,.50)*screenPower);
     if(texcoord.y < -1.5) {
       vec3 fill=vec3(.23,.27,.34)+moonlight*vec3(.23,.30,.39)+
         lampPower*bounce*vec3(.69,.42,.21)+screenPower*glow*vec3(.12,.16,.20);
@@ -121,7 +113,6 @@ const fragmentSource = `
     if(bulb) daylight=mix(base*.65,vec3(1.,.94,.76),lampPower);
     vec3 shaded=mix(daylight,lamplight,night);
     // A broad window reflection gives rounded, dark hardware a satin finish.
-    vec3 n=surfaceNormal/max(length(surfaceNormal),.001);
     vec3 halfVector=normalize(vec3(-.65,.78,.48)+vec3(.42,.30,.86));
     float gloss=pow(max(dot(n,halfVector),0.),22.);
     float hardware=(1.-smoothstep(.20,.43,max(base.r,max(base.g,base.b))))*
@@ -190,14 +181,14 @@ function gpuRenderer (canvas, vertices, atlas) {
   return {
     screenScale,
     update(start,data){gl.bufferSubData(gl.ARRAY_BUFFER,start*4,data)},
-    draw (matrix,sx,sy,night,editor,lampPower,screenPower,skyEvent,floor) {
+    draw (matrix,sx,sy,night,editor,lampPower,screenPower,skyEvent,floor,seconds) {
       if(editor){
         gl.activeTexture(gl.TEXTURE2)
         gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,editor)
         gl.generateMipmap(gl.TEXTURE_2D)
         gl.activeTexture(gl.TEXTURE1)
       }
-      if(windowSky.paint(night,skyEvent))gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,windowSky.canvas)
+      if(windowSky.paint(night,skyEvent,seconds,matrix[6]+Math.sin(HOME.yaw)))gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,windowSky.canvas)
       gl.viewport(0,0,canvas.width,canvas.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
       gl.uniformMatrix3fv(uniforms.camera,false,matrix)
       gl.uniform2f(uniforms.scale,sx,sy);gl.uniform1f(uniforms.night,night)
@@ -217,9 +208,9 @@ function softwareRenderer (canvas, vertices, atlas) {
   const pixels=atlas.getContext('2d').getImageData(0,0,atlas.width,atlas.height).data
   const sky=createWindowSky()
   let editorPixels,skyPixels
-  return function draw(matrix,sx,sy,night,editor,lampPower,screenPower,skyEvent,floor) {
+  return function draw(matrix,sx,sy,night,editor,lampPower,screenPower,skyEvent,floor,seconds) {
     if(editor)editorPixels=editor.getContext('2d').getImageData(0,0,1024,440).data
-    if(sky.paint(night,skyEvent))skyPixels=sky.canvas.getContext('2d').getImageData(0,0,sky.canvas.width,sky.canvas.height).data
+    if(sky.paint(night,skyEvent,seconds,matrix[6]+Math.sin(HOME.yaw)))skyPixels=sky.canvas.getContext('2d').getImageData(0,0,sky.canvas.width,sky.canvas.height).data
     const w=canvas.width,h=canvas.height
     const image=ctx.createImageData(w,h), depth=new Float32Array(w*h).fill(-Infinity)
     function project(i) {
@@ -264,15 +255,10 @@ function softwareRenderer (canvas, vertices, atlas) {
         let r=1,g=1,b=1
         const litSurface=vertices[i+9]<0 || vertices[i+10]>.32
         if(litSurface){
-          const travel=wx+2.84, sz=wz+.36*travel, hy=wy+.43*travel
-          const blur=.035+.055*Math.max(travel,0)
-          const edge=Math.min(sz+1.34,1.18-sz,hy-1.18,2.92-hy)
-          const bar=Math.min(Math.abs(sz+.08),Math.abs(hy-2.24))
-          const sun=smoothstep(-blur,blur,edge)*(.28+.72*smoothstep(.01,blur+.04,bar))*smoothstep(0,.12,travel)
-          const indirect=1/(1+(.40*travel)**2+(.59*(wy-1.937))**2+(.58*(wz+.08))**2)
-          r=.74+.22*indirect+.46*sun
-          g=.78+.21*indirect+.35*sun
-          b=.82+.18*indirect+.20*sun
+          const indirect=1/(1+(.40*(wx+2.84))**2+(.59*(wy-2.12))**2+(.58*(wz+.08))**2)
+          r=.74+.22*indirect
+          g=.78+.24*indirect
+          b=.82+.21*indirect
         }
         if(litSurface && night){
           const lx=wx-lampLight[0],ly=wy-lampLight[1],lz=wz-lampLight[2]
@@ -281,20 +267,20 @@ function softwareRenderer (canvas, vertices, atlas) {
           const spread=.19+.78*Math.max(axial,0)
           const beam=Math.exp(-radialSq/(spread*spread))*clamp(1+axial/.13,0,1)/(1+.48*axial*axial)
           const warm=lampPower*(beam+.6/(1+2.7*(lx*lx+ly*ly+lz*lz)))
-          const cool=screenPower/(1+1.4*((.69*(wx-.05))**2+(.94*(wy-1.887))**2+(.72*(wz+1.25))**2))
-          const moon=.65/(1+(.64*(wx+2.84))**2+(.66*(wy-1.937))**2+(.54*(wz+.08))**2)
+          const cool=screenPower*smoothstep(-.025,.35,wz-objects.project.z)/(1+1.4*((.69*(wx-objects.project.x))**2+(.94*(wy-objects.project.y))**2+(.72*(wz-objects.project.z))**2))
+          const moon=.65/(1+(.64*(wx+2.84))**2+(.66*(wy-2.12))**2+(.54*(wz+.08))**2)
           if(vertices[i+10]<-1.5){
             const bounce=lampPower/(1+2.7*(lx*lx+ly*ly+lz*lz))
             r+=(.23+.23*moon+.69*bounce+.12*cool-r)*night
             g+=(.27+.30*moon+.42*bounce+.16*cool-g)*night
             b+=(.34+.39*moon+.21*bounce+.20*cool-b)*night
           }else{
-            r+=(.19+.19*moon+1.25*warm+.31*cool-r)*night
-            g+=(.25+.29*moon+.80*warm+.57*cool-g)*night
-            b+=(.38+.48*moon+.34*warm+.63*cool-b)*night
+            r+=(.19+.19*moon+1.03*warm+.32*cool-r)*night
+            g+=(.25+.29*moon+.84*warm+.43*cool-g)*night
+            b+=(.38+.48*moon+.58*warm+.50*cool-b)*night
           }
         }
-        // The diffuser itself changes brightness even in a sunlit room.
+        // The diffuser itself changes brightness even in daylight.
         if(litSurface){
           const lx=wx-lampLight[0],ly=wy-lampLight[1],lz=wz-lampLight[2]
           const axial=lx*lampAxis[0]+ly*lampAxis[1]+lz*lampAxis[2]
@@ -613,7 +599,7 @@ export default function Studio () {
         view={matrix,centre,unit:size/ratio,width:w/ratio,height:h/ratio}
         const elapsed=(now-windowEventStart)/3600
         const skyEvent=elapsed>=0 && elapsed<1 ? (motion.matches ? .5 : elapsed) : -1
-        render(matrix,2*size/w,2*size/h,night,changed?editor:null,lampPower,screenPower,skyEvent,floor.poses)
+        render(matrix,2*size/w,2*size/h,night,changed?editor:null,lampPower,screenPower,skyEvent,floor.poses,motion.matches?0:(now-typingStart)/1000)
         paintSteam(motion.matches?0:now/1000)
         if(loading){
           document.getElementById('root').inert=false

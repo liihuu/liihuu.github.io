@@ -98,6 +98,7 @@ export function studioModel (parts=[]) {
   }
   const uv = (x,y,w,h) => [[x,y+h],[x+w,y+h],[x+w,y],[x,y]].map(p=>p.map(n=>n/2048))
   const wood='#bb8157', edge='#98613f', baseboard='#bcb7aa', charcoal='#313d43', cream='#f0dbc1'
+  const keyboardCase='#babdb9'
   // Continue the floor and walls past the camera so the viewport is inside the room.
   for (let ix=0; ix<4; ix++) for (let iz=0; iz<4; iz++) {
     const x=-3+6*ix, z=-2.25+4.5*iz
@@ -107,7 +108,14 @@ export function studioModel (parts=[]) {
   const plasterColor='#d7d4c9'
   const wallFinishUV=Array(4).fill([-1,-2])
   box(8.9,6,-2.28,24,12,.13,plasterColor,wallFinishUV)
-  box(-3.04,6,9,.13,12,23,plasterColor,wallFinishUV)
+  // Build the side wall around the opening so the glass can sit inside the reveal.
+  function sideWall(bottom,top,left,right){
+    box(-3.04,(bottom+top)/2,(left+right)/2,.13,top-bottom,right-left,plasterColor,wallFinishUV)
+  }
+  sideWall(0,12,-2.5,-1.46)
+  sideWall(0,12,1.30,20.5)
+  sideWall(0,1.08,-1.46,1.30)
+  sideWall(3.16,12,-1.46,1.30)
   // Sweep one profile around the inside corner. Both runs share their mitre vertices.
   const wallX=-3.04+.13/2, wallZ=-2.28+.13/2
   const trimProfile=[[.03,.075],[.24,.075],[.255,.06],[.255,0]]
@@ -125,35 +133,27 @@ export function studioModel (parts=[]) {
     quad([l,bottom,z],[r,bottom,z],[r,top,z],[l,top,z],'#ffffff',uv(...texture))
   }
   part('window')
-  // A recessed pair of timber casements. The outer lining, sash, putty bead
-  // and glass occupy different planes, so the reveals stay visible on orbit.
-  box(-2.955,2.05,-.08,.105,1.99,2.76,'#685044')
-  quad([-2.895,1.15,1.22],[-2.895,1.15,-1.38],[-2.895,2.95,-1.38],[-2.895,2.95,1.22],'#ffffff',uv(1080,0,940,640))
+  // Recess the glass behind the timber lining.
+  quad([-3.075,1.08,1.30],[-3.075,1.08,-1.46],[-3.075,3.16,-1.46],[-3.075,3.16,1.30],'#ffffff',uv(1080,0,940,640))
   function frame(x,depth,bottom,top,left,right,width,color){
     for(const z of [left+width/2,right-width/2])box(x,(bottom+top)/2,z,depth,top-bottom,width,color)
     for(const y of [bottom+width/2,top-width/2])box(x,y,(left+right)/2,depth,width,right-left-2*width,color)
   }
-  frame(-2.91,.13,1.09,3.01,-1.44,1.28,.065,'#9b7253')
-  frame(-2.865,.112,1.13,2.972,-1.397,1.237,.034,'#dab58b')
-  for(const [left,right] of [[-1.367,-.082],[-.078,1.207]]){
-    frame(-2.856,.078,1.158,2.945,left,right,.047,'#dfc39e')
-    frame(-2.863,.045,1.205,2.898,left+.047,right-.047,.016,'#947a60')
-    frame(-2.843,.028,1.216,2.887,left+.058,right-.058,.010,'#edddc1')
-    box(-2.859,2.24,(left+right)/2,.057,.036,right-left-.092,'#d7b996')
-    box(-2.829,2.25,(left+right)/2,.010,.011,right-left-.09,'#f0dbb9')
-  }
-  // The latch has a backplate, spindle and a lever that clears the meeting rail.
-  box(-2.803,1.98,-.106,.027,.126,.046,'#937859')
-  for(const y of [1.93,2.029])tube([-2.79,y,-.106],[-2.784,y,-.106],.007,.007,'#c9ad82')
-  tube([-2.80,1.993,-.106],[-2.737,1.993,-.106],.018,.015,'#b59263')
-  tube([-2.737,1.993,-.106],[-2.725,1.917,-.112],.015,.012,'#c6a775')
-  for(const z of [-1.348,1.189])for(const y of [1.51,2.59]){
-    tube([-2.817,y,z],[-2.817,y+.096,z],.012,.012,'#a38968')
-    tube([-2.817,y+.043,z],[-2.817,y+.052,z],.013,.013,'#705e4d')
-  }
-  box(-2.89,1.064,-.08,.23,.09,2.76,'#a77e5a')
-  shell(-2.83,-.08,[[1.08,.29,2.82,.024],[1.095,.35,2.88,.035],
-    [1.131,.35,2.88,.035],[1.146,.329,2.864,.031]],'#c8986e')
+  // A single oak surround picks up the desk finish. Only the opening light
+  // needs a separate sash; the broad fixed pane seats directly in the lining.
+  frame(-3.021,.104,1.08,3.16,-1.46,1.30,.057,edge)
+  frame(-2.966,.046,1.074,3.174,-1.474,1.314,.064,wood)
+  const stile=.42
+  box(-3.010,2.12,stile,.090,1.966,.048,wood)
+  frame(-3.004,.071,1.137,3.103,stile+.024,1.243,.027,'#aa7855')
+
+  const handleZ=stile+.039
+  box(-2.964,1.99,handleZ,.015,.086,.025,'#59605a')
+  tube([-2.958,2.013,handleZ],[-2.921,2.013,handleZ],.011,.011,charcoal)
+  tube([-2.921,2.013,handleZ],[-2.918,1.946,handleZ],.012,.010,charcoal)
+  // The sill ends just beyond the jambs, with a small roundover at the nose.
+  shell(-2.943,-.08,[[1.077,.230,2.809,.012],[1.083,.246,2.825,.018],
+    [1.108,.246,2.825,.018],[1.116,.232,2.811,.014]],wood)
 
   part('clock')
   const [clockX,clockY,clockZ]=clockCenter
@@ -301,31 +301,31 @@ export function studioModel (parts=[]) {
   shell(.05,-1.42,[[1.297,.66,.46,.035],[1.313,.68,.47,.036],
     [1.323,.66,.45,.031],[1.33,.43,.097,.022,-.161],
     [1.36,.40,.069,.019,-.176],[1.42,.37,.053,.015,-.17],
-    [1.730,.29,.054,.015,-.092],[1.810,.30,.065,.018,-.067]],'#b5b9b7')
-  // The rear housing follows the narrow glass bezel on all four sides.
-  shell(.05,-1.427,[[1.520,2.297,.087,.034],[1.533,2.343,.117,.041],
-    [1.559,2.362,.13,.043],[2.857,2.362,.13,.043],
-    [2.883,2.343,.117,.041],[2.896,2.297,.087,.034]],'#b6bbb9')
+    [1.730,.29,.054,.015,-.025],[1.810,.30,.065,.018,.025]],'#b5b9b7')
   // Offset the glass outline in its own plane, including around each corner.
   const rimWidth=.043, glassRadius=.036
   const panelY=(1.520+2.879)/2
-  const glass=[],outerEdge=[],rearLip=[]
+  const monitorCase='#dedede'
+  const glass=[],outerEdge=[],rearLip=[],panelBack=[]
   for(let corner=0;corner<4;corner++){
-    const cx=.05+(corner===0 || corner===3?1:-1)*(2.338/2-glassRadius)
+    const cx=objects.project.x+(corner===0 || corner===3?1:-1)*(objects.project.width/2+.049-glassRadius)
     const cy=panelY+(corner<2?1:-1)*((2.879-1.520)/2-glassRadius)
     for(let segment=0;segment<=8;segment++){
       const angle=(corner+segment/8)*Math.PI/2
       const point=(r,z)=>[cx+r*Math.cos(angle),cy+r*Math.sin(angle),z]
       glass.push(point(glassRadius,-1.321))
       outerEdge.push(point(glassRadius+rimWidth,-1.321))
-      rearLip.push(point(glassRadius+rimWidth-.005,-1.373))
+      rearLip.push(point(glassRadius+rimWidth-.005,-1.353))
+      panelBack.push(point(glassRadius+rimWidth-.026,-1.391))
     }
   }
   for(let i=0;i<glass.length;i++){
     const j=(i+1)%glass.length
     tri([[.05,panelY,-1.321],glass[i],glass[j]],'#171b1d')
-    quad(glass[i],outerEdge[i],outerEdge[j],glass[j],'#c5c9c7')
-    quad(outerEdge[i],rearLip[i],rearLip[j],outerEdge[j],'#aeb4b2')
+    quad(glass[i],outerEdge[i],outerEdge[j],glass[j],monitorCase)
+    quad(outerEdge[i],rearLip[i],rearLip[j],outerEdge[j],monitorCase)
+    quad(rearLip[i],panelBack[i],panelBack[j],rearLip[j],monitorCase)
+    tri([[.05,panelY,-1.391],panelBack[j],panelBack[i]],monitorCase)
   }
   tube([.05,2.848,-1.322],[.05,2.848,-1.317],.012,.011,'#40494e')
   surface('project',[0,0,1024,440])
@@ -403,7 +403,7 @@ export function studioModel (parts=[]) {
   const pitch=.096,keyboardLeft=-1.18
   const center=keyboardLeft+9.2*pitch, keyTop=1.363
   shell(center,-.545,[[1.306,1.79,.616,.035],[1.313,1.827,.642,.042],
-    [1.329,1.827,.642,.042],[1.335,1.815,.630,.039]],'#babdb9')
+    [1.329,1.827,.642,.042],[1.335,1.815,.630,.039]],keyboardCase)
   for(const {row,column,width,color,label,atlasX,atlasY} of keyboardKeys){
     const x=keyboardLeft+(column+width/2)*pitch
     const z=-.797+row*pitch+(row>0?.024:0)
