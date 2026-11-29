@@ -48,9 +48,10 @@ export function DeskArcade({onClose}){
   const [dx,dy]=moves[game.direction]
   const status={ready:'用方向键或滑动转向，避开墙和蛇身。',paused:'已暂停',lost:'撞到了，再来一局？',won:'填满棋盘了！'}
   return <dialog ref={dialog} className="arcade" aria-labelledby="arcade-title" onKeyDown={key} onClose={onClose}>
-    <header><h2 id="arcade-title">贪吃蛇</h2><button aria-label="收起游戏机" onClick={()=>dialog.current.close()}>×</button></header>
-    <div className="arcade-score"><span>得分 <b>{game.score}</b></span><span>最高 <b>{best}</b></span></div>
-    <div className="arcade-board" tabIndex="0" aria-label="贪吃蛇棋盘，方向键转向，空格暂停"
+    <header><h2 id="arcade-title">贪吃蛇</h2><button aria-label="收起游戏机" onClick={()=>dialog.current.close()} /></header>
+    <div className="arcade-screen">
+    <div className="arcade-score"><span>得分 <b>{String(game.score).padStart(2,'0')}</b></span><span>最高 <b>{String(best).padStart(2,'0')}</b></span></div>
+    <div className="arcade-board" style={{'--cell-width': `${100/columns}%`, '--cell-height': `${100/rows}%`}} tabIndex="0" aria-label="贪吃蛇棋盘，方向键转向，空格暂停"
       onPointerDown={e=>{swipe.current=[e.clientX,e.clientY];e.currentTarget.setPointerCapture(e.pointerId)}}
       onPointerCancel={()=>{swipe.current=null}}
       onPointerUp={e=>{
@@ -71,8 +72,8 @@ export function DeskArcade({onClose}){
       </svg>
     </div>
     <p role="status">{status[game.status] ?? (game.eaten%4===3?'菱形果实值 3 分。':'圆果 1 分，每吃三颗加快一档。')}</p>
-    <div className="arcade-controls"><button className="arcade-action" onClick={toggle}>{running?'暂停':paused?'继续':game.status==='ready'?'开始游戏':'再来一局'}</button>
-      <div className="arcade-pad">{Object.entries(arrows).map(([dir,[icon,label]])=><button key={dir} aria-label={label} disabled={!running} onClick={()=>setGame(g=>turn(g,dir))}>{icon}</button>)}</div>
     </div>
+    <button autoFocus className="arcade-action" onClick={toggle}>{running?'暂停':paused?'继续':game.status==='ready'?'开始':'再来一局'}</button>
+      <div className="arcade-pad">{Object.entries(arrows).map(([dir,[icon,label]])=><button key={dir} aria-label={label} disabled={!running} onClick={()=>setGame(g=>turn(g,dir))}>{icon}</button>)}</div>
   </dialog>
 }

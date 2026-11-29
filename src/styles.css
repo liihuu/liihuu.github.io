@@ -162,21 +162,86 @@ button:focus-visible, a:focus-visible { outline: 3px solid #f1b45a; outline-offs
 }
 
 .arcade {
-  width: min(420px, calc(100% - 24px)); max-height: 94dvh; padding: clamp(14px,4vw,24px);
-  color: var(--text); background: var(--panel); border: 1px solid var(--rule); border-radius: 18px;
-  box-shadow: 0 16px 60px #12201d55;
+  width: min(660px, calc(100% - 28px)); max-height: calc(100dvh - 24px);
+  --shell-color: #b85b42;
+  --direction-key-size: clamp(32px, 5.3vw, 36px);
+  padding: 34px 0;
+  color: #fff5e7;
+  background: color-mix(in srgb, var(--shell-color) 77%, #17191d);
+  border: 2px solid #643b30; border-radius: 32px 32px 38px 38px;
+  box-shadow: inset 0 1px 1px #ffffff38, inset 0 -3px 0 #694137, inset 0 -5px 0 #342f36, 0 18px 38px #171a1a66;
 }
-.arcade::backdrop { background: #18231f88; backdrop-filter: blur(4px) }
-.arcade header,.arcade-controls,.arcade-score { display:flex; justify-content:space-between; align-items:center; gap:8px }
-.arcade h2 { font-size: 23px }
-.arcade button { min-height: 40px; border: 1px solid var(--rule); border-radius: 9px; background: var(--inset); touch-action: manipulation }
-.arcade header button { width:40px; font-size:22px; border:0; background:transparent }
-.arcade-score { margin:8px 0; font: 13px ui-monospace,monospace }
-.arcade-board { overflow:hidden; touch-action:none; border:3px solid #414d41; border-radius:8px; background-color:#dbe1c8; background-image:radial-gradient(#a4b199 1px,transparent 1px); background-size:5% 7.1429% }
-.arcade-board svg { display:block; width:100% }
-.arcade p { margin:10px 0 16px; font-size:13px; color:var(--subtle) }
-.arcade-action { padding:0 12px }
-.arcade-pad { display:grid; grid-template-columns:repeat(3,40px); gap:3px }
-.arcade-pad button:first-child { grid-column:2 }
-.arcade-pad button:nth-child(2) { grid-column:1 }
-.arcade-pad button { font-size:19px }
+[data-theme="dark"] .arcade { background: color-mix(in srgb, var(--shell-color) 40%, #17212c) }
+.arcade::after {
+  content: ""; position: absolute; right: 35px; bottom: 18px; width: 45px; height: 13px;
+  background: repeating-linear-gradient(90deg, #5d4953 0 3px, #ffffff25 3px 4px, transparent 4px 9px);
+  transform: skew(-15deg); pointer-events: none;
+}
+.arcade[open] {
+  display: grid; grid-template-columns: max-content min(58%, 378px) max-content;
+  grid-template-areas: "pad screen action";
+  justify-content: space-evenly; align-items: center;
+}
+.arcade::backdrop { background: #18231f88; backdrop-filter: blur(5px) }
+.arcade header, .arcade-score { display: flex; align-items: center; justify-content: space-between }
+.arcade header { position: absolute; inset: 5px 12px auto 20px; pointer-events: none }
+.arcade header button { pointer-events: auto }
+.arcade h2 { display: flex; align-items: center; gap: 9px; font-size: 17px; letter-spacing: .1em; text-shadow: 0 1px #703c30 }
+.arcade h2::before {
+  content: ""; width: 6px; height: 6px; border-radius: 50%; background: #d6f391;
+  box-shadow: 0 0 0 2px #623b2f, 0 0 6px 2px #daf39577;
+}
+.arcade button { border: 0; touch-action: manipulation }
+.arcade header button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; background: transparent }
+.arcade header button::before, .arcade header button::after {
+  content: ""; grid-area: 1 / 1; width: 16px; height: 2px; border-radius: 1px; background: currentColor; transform: rotate(45deg);
+}
+.arcade header button::after { transform: rotate(-45deg) }
+.arcade header button:hover { background: #412c302b }
+.arcade-screen {
+  grid-area: screen; min-width: 0; padding: 7px 8px 6px;
+  border: 3px solid #5a4a50; border-radius: 15px 15px 23px 15px;
+  background: #26312e;
+  box-shadow: inset 0 1px 0 #9a9e91, 0 -2px 2px #653b30, 0 2px 1px #ffffff38;
+}
+.arcade-score, .arcade p { padding-inline: 9px; font-size: 14px; line-height: 1.4; color: #e3e6d9 }
+.arcade-score { padding-block: 6px }
+.arcade-score span { display: inline-flex; align-items: center; gap: 6px }
+.arcade-score b { font-size: inherit; font-family: ui-monospace, monospace }
+.arcade-board {
+  overflow: hidden; touch-action: none; border-top: 1px solid #98a489; border-radius: 0 0 5px 5px;
+  background: radial-gradient(#53674c33 1px, transparent 1px), linear-gradient(165deg, #abb99a, #b6c3a4); background-size: var(--cell-width) var(--cell-height), cover;
+  box-shadow: inset 0 2px 5px #495b3633;
+}
+.arcade-board svg { display: block; width: 100% }
+.arcade p { margin: 9px 0 0 }
+.arcade-action {
+  grid-area: action; justify-self: center; white-space: nowrap; width: 66px; height: 66px;
+  padding: 0; border-radius: 50%; font-size: 14px; font-weight: 700; color: #51463b;
+  background: #ede0c9;
+  box-shadow: inset 0 2px 1px #fff8e7, inset 0 -4px 0 #ac9c85, 0 3px 0 3px #72575f, 0 4px 1px 4px #ffffff25;
+}
+.arcade-pad {
+  grid-area: pad; display: grid; grid-template-columns: repeat(3, var(--direction-key-size)); justify-self: center;
+  border-radius: 50%; background: radial-gradient(circle, #565953 65%, #805f68 70%, transparent 72%);
+}
+.arcade-pad button {
+  height: var(--direction-key-size); border-radius: 5px; background: #363e3b; color: #fff7e6;
+  box-shadow: inset 0 1px 0 #738074, 0 3px 0 #232a27; font-size: 18px;
+}
+.arcade-pad button:disabled { color: #abb5ab; cursor: default }
+.arcade-pad button:first-child { grid-area: 1 / 2; border-radius: 7px 7px 0 0 }
+.arcade-pad button:nth-child(2) { grid-area: 2 / 1; border-radius: 7px 0 0 7px }
+.arcade-pad button:nth-child(3) { grid-area: 3 / 2; border-radius: 0 0 7px 7px }
+.arcade-pad button:last-child { grid-area: 2 / 3; border-radius: 0 7px 7px 0 }
+.arcade-pad::before { content: ""; grid-area: 2 / 2; background: radial-gradient(circle, #313a35 24%, #465049 29%, #3c463f 36%) }
+.arcade-pad button:active:enabled, .arcade-action:active { transform: translateY(2px) }
+@media (width > 600px) {
+  /* Include the action button’s outer ring in the gap to the screen. */
+  .arcade-action { margin-inline: 4px }
+}
+@media (max-width: 600px) {
+  .arcade { width: min(356px, calc(100% - 24px)); padding: 12px 14px 28px }
+  .arcade header { position: static; grid-area: header }
+  .arcade[open] { grid-template-columns: 1fr 1fr; grid-template-areas: "header header" "screen screen" "pad action"; gap: 5px 12px }
+}
