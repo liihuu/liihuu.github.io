@@ -228,7 +228,8 @@ a:focus-visible {
     height: 64px;
   }
 }
-@media (max-height: 550px), (max-aspect-ratio: 4/5) and (max-height: 900px) {
+@media (max-height: 550px), (max-aspect-ratio: 4/5) and (max-height: 760px),
+  (min-aspect-ratio: 1/1) and (max-width: 1160px) and (max-height: 820px) {
   .studio-identity {
     font-size: 12px;
   }
@@ -244,7 +245,16 @@ a:focus-visible {
     gap: 8px;
   }
 }
-@media (max-aspect-ratio: 4/5) and (max-height: 660px) {
+@media (min-aspect-ratio: 1/1) and (max-width: 1160px) and (max-height: 820px) {
+  .studio-identity {
+    top: max(16px, env(safe-area-inset-top));
+  }
+}
+@media (max-aspect-ratio: 4/5) and (max-height: 660px),
+  (min-aspect-ratio: 3/5) and (max-aspect-ratio: 4/5) {
+  .studio-identity {
+    top: calc(25dvh - 16vw);
+  }
   .studio-identity button {
     flex-direction: row;
     text-align: left;

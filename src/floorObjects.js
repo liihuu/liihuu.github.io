@@ -1,8 +1,11 @@
+import { smoothstep } from './studioCamera'
+import { rug } from './studioFabrics'
+
 const ballRadius = 0.195
 export const floorObjects = {
   ball: {
     label: '轻推地上的篮球',
-    x: -1.65,
+    x: -1.79,
     y: 0.03 + ballRadius,
     z: 1.48,
     width: 2 * ballRadius,
@@ -106,7 +109,7 @@ export function createFloorMotion(mesh, parts, upload) {
       const x = base[i] - origin.x,
         y = base[i + 1] - origin.y
       mesh[k] = ball.x + x * cos - y * sin
-      mesh[k + 1] = origin.y + x * sin + y * cos
+      mesh[k + 1] = ball.y + x * sin + y * cos
       mesh[k + 2] = base[i + 2] + ball.z - origin.z
       mesh[k + 3] = base[i + 3] * cos - base[i + 4] * sin
       mesh[k + 4] = base[i + 3] * sin + base[i + 4] * cos
@@ -134,6 +137,11 @@ export function createFloorMotion(mesh, parts, upload) {
       vz *= -0.65
       ball.z = Math.max(1.45, Math.min(2.13, ball.z))
     }
+    const rugInset = Math.min(
+      rug.width / 2 - Math.abs(ball.x - rug.x),
+      rug.depth / 2 - Math.abs(ball.z - rug.z),
+    )
+    ball.y = origin.y + rug.thickness * smoothstep(-0.08, 0, rugInset)
     spin -= (ball.x - oldX + vz * dt * 0.6) / ballRadius
     const friction = Math.exp(-2.25 * dt)
     vx *= friction

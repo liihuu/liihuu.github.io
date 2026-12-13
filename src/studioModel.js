@@ -1,9 +1,11 @@
 import { buildFloorObjects } from './floorObjects'
+import { buildSleepingCat } from './sleepingCat'
+import { buildCurtains, rug } from './studioFabrics'
 import { keyboardKeys } from './keyboardLayout'
 import { buildChair } from './studioChair'
 import { buildDeveloper } from './developerFigure'
 import { buildTaskLamp } from './taskLamp'
-import { drinkSurface, objects } from './studioObjects'
+import { bookSpines, drinkSurface, globeCenter, objects, shelfTop } from './studioObjects'
 
 // Coordinates are in room units. Y is up and the two open walls face +X and +Z.
 const TAU = 2 * Math.PI
@@ -22,7 +24,10 @@ export function studioModel(parts = []) {
   const vertices = []
   // Negative U values distinguish untextured finishes in the lighting shader.
   const matte = [-1, -1], enamel = [-3, -1], cloth = [-4, -1]
-  const finishes = { lamp: enamel, cup: enamel, mouse: enamel, chair: cloth, developer: cloth }
+  const finishes = {
+    lamp: enamel, cup: enamel, mouse: enamel, chair: cloth, developer: cloth,
+    cat: cloth, catEar: cloth, curtain: cloth, globe: [-5, -1],
+  }
   let finish = matte
   function part(kind, details) {
     if (parts.length) parts[parts.length - 1].end = vertices.length
@@ -185,8 +190,19 @@ export function studioModel(parts = []) {
         uv(32, 684, 960, 768),
       )
     }
+  // The pile compresses a little beneath the wheels and the slippers.
+  shell(
+    rug.x, rug.z,
+    [
+      [0.03, rug.width, rug.depth, 0.155],
+      [0.039, rug.width, rug.depth, 0.155],
+      [0.03 + rug.thickness, rug.width - 0.012, rug.depth - 0.012, 0.149],
+    ],
+    '#948270',
+    rug.patch,
+  )
   // Negative V distinguishes plaster from the other untextured surfaces.
-  const plasterColor = '#e2e1d8'
+  const plasterColor = '#f2e8d8'
   const wallFinishUV = Array(4).fill([-1, -2])
   box(
     (roomEnd - 3.1) / 2,
@@ -207,7 +223,7 @@ export function studioModel(parts = []) {
       0.13,
       top - bottom,
       right - left,
-      '#b7c9bd',
+      '#b4cdbd',
       wallFinishUV,
     )
   }
@@ -381,6 +397,7 @@ export function studioModel(parts = []) {
     pullFinish,
   )
 
+  buildCurtains({ part, tube, oval, tri })
   // Box frame with a recessed print, paper mat and separate timber rails.
   part('print')
   const artX = -2.165, artY = 3.075
@@ -442,25 +459,32 @@ export function studioModel(parts = []) {
 
   part('shelf')
   // Shelves, books and a trailing houseplant furnish the back wall.
-  box(1.71, 2.6, -1.99, 1.95, 0.09, 0.45, wood)
-  box(1.71, 2.55, -1.92, 1.71, 0.013, 0.045, '#f6e7c7')
+  shell(1.61, -1.99, [
+    [shelfTop - 0.095, 1.88, 0.42, 0.039],
+    [shelfTop - 0.085, 1.9, 0.45, 0.041],
+    [shelfTop - 0.011, 1.9, 0.45, 0.041],
+    [shelfTop, 1.88, 0.43, 0.039],
+  ], wood)
+  box(1.61, shelfTop - 0.1, -1.92, 1.71, 0.013, 0.045, '#f6e7c7')
   for (const x of [1.06, 2.37]) {
-    box(x, 2.445, -2.192, 0.064, 0.22, 0.046, charcoal)
-    box(x, 2.536, -2.028, 0.064, 0.038, 0.338, charcoal)
-    tube([x, 2.363, -2.178], [x, 2.526, -1.918], 0.014, 0.014, charcoal)
+    box(x, shelfTop - 0.205, -2.192, 0.064, 0.22, 0.046, charcoal)
+    box(x, shelfTop - 0.114, -2.028, 0.064, 0.038, 0.338, charcoal)
+    tube([x, shelfTop - 0.287, -2.178], [x, shelfTop - 0.124, -1.918], 0.014, 0.014, charcoal)
   }
-  const bookRed = '#b85b42'
-  const spines = [bookRed, '#e5b871', '#425e62', '#f0d5a9', '#658e84']
-  spines.forEach((color, i) => {
+  const [gx, gy, gz] = globeCenter
+  tube([gx, shelfTop, gz], [gx, shelfTop + 0.043, gz], 0.124, 0.11, '#80563a')
+  tube([gx, shelfTop + 0.043, gz], [gx, shelfTop + 0.065, gz], 0.104, 0.096, '#c29962')
+  part('globe')
+  oval(gx, gy, gz, 0.157, 0.157, 0.157, '#fff0cf')
+  bookSpines.forEach(({ color, x, height: h, width, z }, i) => {
     part('book', { note: i })
-    const h = 0.34 + 0.11 * Math.sin(i * 1.8)
-    const x = 1.02 + i * 0.14
-    box(x, 2.65 + h / 2, -2.0, 0.099, h - 0.018, 0.218, '#dfcfaf')
-    for (const offset of [-0.053, 0.053]) box(x + offset, 2.65 + h / 2, -2, 0.012, h, 0.24, color)
-    box(x, 2.65 + h / 2, -1.885, 0.116, h, 0.018, color)
-    box(x, 2.693, -1.875, 0.079, 0.012, 0.004, cream)
+    const y = shelfTop + h / 2
+    box(x, y, -2, 0.099, h - 0.018, 0.218, '#dfcfaf')
+    for (const offset of [-0.053, 0.053]) box(x + offset, y, -2, 0.012, h, 0.24, color)
+    box(x, y, z - 0.01, width, h, 0.018, color)
+    box(x, shelfTop + 0.043, z, 0.079, 0.012, 0.004, cream)
     for (let k = 0; k < 2; k++)
-      box(x, 2.65 + h - 0.047 - 0.018 * k, -1.875, 0.083 - 0.023 * k, 0.006, 0.004, cream)
+      box(x, shelfTop + h - 0.047 - 0.018 * k, z, 0.083 - 0.023 * k, 0.006, 0.004, cream)
   })
   function planter(x, y, z, r, h, color) {
     tube([x, y, z], [x, y + 0.94 * h, z], r * 0.76, r, color)
@@ -517,7 +541,7 @@ export function studioModel(parts = []) {
 
   // Pothos vines rest on the front lip before hanging down past the shelf.
   part('pot')
-  const shelfSoil = planter(2.17, 2.65, -1.98, 0.155, 0.22, '#b9bba4')
+  const shelfSoil = planter(2.17, shelfTop, -1.98, 0.155, 0.22, '#e8d4ae')
   const vineGreens = ['#708b53', '#527447', '#80935c', '#5e804e']
   part('leaves')
   for (let i = 0; i < 8; i++) {
@@ -530,7 +554,7 @@ export function studioModel(parts = []) {
   }
   for (let v = 0; v < 4; v++) {
     const direction = [0.7, 2.15, 1.38, -0.35][v]
-    const count = [9, 7, 5, 4][v]
+    const count = [13, 9, 7, 4][v]
     let node = [2.17, shelfSoil, -1.98]
     for (let j = 1; j <= count; j++) {
       const reach = 0.092 * Math.min(j, 3) + 0.017 * Math.max(0, j - 3)
@@ -541,7 +565,7 @@ export function studioModel(parts = []) {
       ]
       tube(node, next, 0.006, 0.005, '#66804e')
       const angle = direction + (j % 2 ? 1 : -1) * (0.76 + 0.14 * Math.sin(j + v))
-      const size = 1 - 0.042 * j
+      const size = 1 - 0.032 * j
       leaf(
         next,
         angle,
@@ -791,6 +815,7 @@ export function studioModel(parts = []) {
   )
 
   part('handheld')
+  const handheldRed = '#b85b42'
   const handheld = objects.handheld
   const consoleScale = handheld.width / 0.66
   const depth = handheld.height / consoleScale
@@ -804,7 +829,7 @@ export function studioModel(parts = []) {
       [-0.037, 0.646, depth - 0.012, 0.052],
       [-0.023, 0.66, depth, 0.055],
     ],
-    bookRed,
+    handheldRed,
   )
   shell(
     0,
@@ -824,7 +849,7 @@ export function studioModel(parts = []) {
       [0.002, 0.652, depth - 0.008, 0.052],
       [0.008, 0.634, depth - 0.024, 0.047],
     ],
-    bookRed,
+    handheldRed,
   )
 
   // Smoked cover glass, a printed mask, and a reflective LCD under the glass.
@@ -1091,6 +1116,8 @@ export function studioModel(parts = []) {
   buildTaskLamp({ tri, tube, part })
 
   buildFloorObjects({ part, tri })
+  part('cat')
+  buildSleepingCat({ part, tri, oval, tube })
   buildChair({ part, tri, tube, shell })
   part('developer')
   buildDeveloper({ tri, oval, tube, shell, part })

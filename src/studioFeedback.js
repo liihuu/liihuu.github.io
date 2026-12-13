@@ -1,4 +1,5 @@
 import { keyTravel } from './keyboardLayout'
+import { shelfTop } from './studioObjects'
 // Pick the foremost triangle under the pointer, including geometry that can
 // hide an interactive part. The orthographic test uses the renderer's basis.
 export function pickPart(vertices, parts, view, x, y) {
@@ -82,7 +83,7 @@ export function playContact(ctx, kind, note) {
 }
 
 export function movePart(mesh, part, base, value) {
-  const angle = value * 0.042,
+  const angle = value * (part.kind === 'catEar' ? -part.earSide * 0.69 : 0.042),
     cos = Math.cos(angle),
     sin = Math.sin(angle)
   for (let i = 0; i < base.length; i += 12) {
@@ -91,6 +92,14 @@ export function movePart(mesh, part, base, value) {
       y = base[i + 1],
       z = base[i + 2]
     switch (part.kind) {
+      case 'catEar': {
+        const [cx, cy] = part.pivot
+        mesh[k] = cx + (x - cx) * cos - (y - cy) * sin
+        mesh[k + 1] = cy + (x - cx) * sin + (y - cy) * cos
+        mesh[k + 3] = base[i + 3] * cos - base[i + 4] * sin
+        mesh[k + 4] = base[i + 3] * sin + base[i + 4] * cos
+        break
+      }
       case 'lampSwitch':
         mesh[k + 1] = y - 0.004 * value
         break
@@ -110,7 +119,7 @@ export function movePart(mesh, part, base, value) {
         mesh[k + 2] = z + 0.91 * value
         break
       case 'book':
-        mesh[k + 2] = z + (0.09 * value * Math.max(0, y - 2.65)) / 0.35
+        mesh[k + 2] = z + (0.09 * value * Math.max(0, y - shelfTop)) / 0.35
         break
       case 'leaves':
         mesh[k] = x + 0.22 * value * (z + 1.98)

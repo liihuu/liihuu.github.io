@@ -1,4 +1,15 @@
 export const drinkSurface = [1.535, 1.554, -0.66]
+export const shelfTop = 3.06
+export const globeCenter = [0.92, shelfTop + 0.188, -1.96]
+export const bookSpines = ['#b85b42', '#e5b871', '#425e62', '#f0d5a9', '#658e84'].map(
+  (color, i) => ({
+    color,
+    x: 1.22 + i * 0.133,
+    z: -1.875,
+    width: 0.116,
+    height: 0.37 + 0.09 * Math.sin(i * 1.8),
+  }),
+)
 
 // Front faces shared by the room mesh and its projected, keyboard-accessible buttons.
 const screenHeight = 1.26

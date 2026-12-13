@@ -4,7 +4,7 @@ import { centre } from './studioCamera'
 
 // Aim the orthographic shadow camera at the window opening. Only rays that
 // pass through the reveal and the moving sash can reach the room.
-export const sunDirection = [-1, 0.61, -0.24]
+export const sunDirection = [-1, 0.45, 0.26]
 function lightView(origin, axis) {
   const eye = new Vector3(...origin)
   const target = eye.clone().add(new Vector3(...axis))

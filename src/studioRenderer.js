@@ -1,5 +1,5 @@
 import { diffuserRadius, lampAxis, lampLight } from './taskLamp'
-import { objects } from './studioObjects'
+import { globeCenter, objects, shelfTop } from './studioObjects'
 import { createWindowSky } from './windowView'
 import { HOME, centre, clamp, smoothstep } from './studioCamera'
 import { createDepthPass, createProgram, sunDirection } from './studioDepth'
@@ -102,12 +102,12 @@ const fragmentSource = `
     vec2 disk = vec2(cos(angle),sin(angle));
     float ao = ambientOcclusion(n,disk);
     bool plaster = texcoord.y < -1.5;
-    bool floorboard = world.y < .031;
+    bool floorboard = world.y < .047 && texcoord.x >= 0.;
     float corner = min(max(world.z+2.215,0.),max(world.x+2.975,0.));
     if (plaster) {
       float seam = abs(n.x)>.5 ? world.z+2.215 : world.x+2.975;
       ao *= 1.-.13*exp(-max(0.,seam)*3.)-.18*exp(-world.y*2.);
-      base += (grain-.5)*.013;
+      base += (grain-.5)*.006;
     }
     if (floorboard) {
       vec2 contact = (world.xz-vec2(${floorLight.x},${floorLight.z}))*${floorLight.pixels}.;
@@ -119,7 +119,7 @@ const fragmentSource = `
     }
     if (world.z < -2.205) {
       float monitor = softPatch((world.xy-vec2(.06,1.98))/vec2(1.54,.87));
-      float shelf = softPatch((world.xy-vec2(1.74,2.5))/vec2(1.01,.19));
+      float shelf = softPatch((world.xy-vec2(1.61,${shelfTop}-.15))/vec2(1.04,.19));
       ao *= 1.-.24*monitor-.28*shelf;
     }
     // Sky fill through the opening, warm light returned by the timber floor.
@@ -128,12 +128,12 @@ const fragmentSource = `
     float facing = max(0.,dot(n,normalize(windowRay)));
     float up = .5+.5*n.y;
     float horizon = smoothstep(-.08,1.2,world.y);
-    vec3 ambient = mix(vec3(.50,.44,.39),vec3(.80,.86,.93),up);
+    vec3 ambient = mix(vec3(.55,.45,.37),vec3(.86,.885,.93),up);
     ambient *= .84+.16*horizon;
     ambient += windowFill*(.16+.38*facing)*vec3(.78,.93,1.);
     ambient += vec3(.13,.115,.094)*smoothstep(-.2,.85,n.z);
     if (plaster) {
-      ambient += vec3(.10,.087,.071)*exp(-abs(world.y-1.7));
+      ambient += vec3(.12,.108,.08)*exp(-abs(world.y-1.9)*.76);
       ambient *= 1.-.095*smoothstep(2.4,5.4,world.y);
     }
     vec3 sun = normalize(vec3(${sunDirection.join(',')}));
@@ -145,7 +145,7 @@ const fragmentSource = `
         .00065+.36*radius/max(.16,incidence));
     }
     float diffuse = direct*sqrt(incidence);
-    vec3 daylight = ambient*ao + diffuse*vec3(.71,.55,.33);
+    vec3 daylight = ambient*ao + diffuse*vec3(.8,.62,.39);
 
     vec3 lamp = world-vec3(${lampLight.join(',')});
     vec3 axis = vec3(${lampAxis.join(',')});
@@ -164,21 +164,26 @@ const fragmentSource = `
     vec3 monitor = world-vec3(${objects.project.x},${objects.project.y},${objects.project.z});
     float glow = screenPower*falloff(monitor*vec3(.83,1.17,.88));
     float screen = glow*smoothstep(-.06,.24,monitor.z)*(.38+.62*max(0.,dot(n,normalize(-monitor))));
-    vec3 skyLight = vec3(.18,.24,.345)*(.67+.38*up);
+    vec3 skyLight = vec3(.19,.26,.405)*(.67+.38*up);
     skyLight += (.43+facing)*windowFill*vec3(.14,.28,.43);
     vec3 warm = lampPower*bounce*(.68+.34*lampFace)*vec3(1.22,.68,.305);
     vec3 spill = screen*vec3(.48,.70,.95)+glow*vec3(.04,.10,.18);
     // A recessed strip washes the wall and the right end of the desk.
-    vec3 led = world-vec3(clamp(world.x,.85,2.56),2.54,-1.92);
-    float strip = smoothstep(-.09,.13,-led.y)*falloff(led*vec3(4.,1.62,2.85));
+    vec3 led = world-vec3(clamp(world.x,.76,2.46),${shelfTop}-.11,-1.92);
+    float strip = smoothstep(-.09,.13,-led.y)*falloff(led*vec3(4.,1.26,2.25));
     warm += lampPower*strip*vec3(1.38,.80,.29)*(.88+.4*n.y);
     warm += lampPower*falloff(led*vec3(2.1,2.8,3.))*vec3(.19,.125,.06);
+    vec3 globe = world-vec3(${globeCenter.join(',')});
+    warm += lampPower*falloff(3.7*globe)*vec3(1.24,.72,.25);
+    // Warm return from the wooden desktop falls across the cabinet and bedding.
+    vec3 edge = world-vec3(clamp(world.x,-1.8,2.42),1.3,-.14);
+    warm += lampPower*falloff(edge*vec3(1.45,1.2,1.65))*vec3(.36,.206,.083)*(.56+.44*up);
     vec3 evening = (skyLight+warm+spill)*ao + diffuse*vec3(.11,.20,.32);
     vec3 light = mix(daylight,evening,night)+spot*mix(.4,1.,night)*vec3(1.35,.94,.48);
 
     // Broad fabric sheen, smaller reflections on enamel, glazed clay and metal.
     bool enamel = abs(texcoord.x+3.)<.1;
-    bool cloth = texcoord.x < -3.5;
+    bool cloth = abs(texcoord.x+4.)<.1;
     float hair = 1.-step(.1,abs(texcoord.x+2.));
     float gloss = plaster ? 0. : floorboard ? .32 : 1.;
     vec3 halfWindow = normalize(normalize(windowRay)+eye);
@@ -203,6 +208,13 @@ const fragmentSource = `
       base *= 1.+(grain-.5)*.055;
     }
     vec3 shaded = base*light + reflected*gloss*ao;
+    float bulb = lampPower*night;
+    if (texcoord.x < -4.5) {
+      shaded = mix(shaded,vec3(1.33,1.015,.69)-rim*vec3(.06,.16,.24),bulb);
+    } else {
+      vec3 fromGlobe = camera*globe;
+      shaded += bulb*softPatch(fromGlobe.xy/.28)*smoothstep(-.18,.03,-fromGlobe.z)*vec3(.27,.13,.033);
+    }
     if (length(radial)<${diffuserRadius} && abs(axial)<.002)
       shaded = mix(base*mix(.67,.24,night),vec3(1.,.966,.80),lampPower);
     vec3 fromLamp = camera*lamp;
@@ -211,7 +223,7 @@ const fragmentSource = `
     // Roll the highlights off gently, retaining colour in the sunlit wood.
     vec3 excess = max(shaded-.83,0.);
     shaded = min(shaded,vec3(.83)) + .17*(1.-exp(-excess/.17));
-    gl_FragColor = vec4(shaded+(grain-.5)*.006,1.);
+    gl_FragColor = vec4(shaded+(grain-.5)*.003,1.);
   }`
 
 export function gpuRenderer(canvas, vertices, atlas) {
@@ -489,13 +501,17 @@ export function softwareRenderer(canvas, vertices, atlas) {
               g += (0.25 + 0.29 * moon + 0.84 * warm + 0.43 * cool - g) * night
               b += (0.38 + 0.48 * moon + 0.58 * warm + 0.5 * cool - b) * night
             }
-            if (lampPower && wy < 2.55 && wz < -0.2) {
-              const strip = night * smoothstep(0, 0.13, 2.55 - wy) /
-                (1 + (4 * (wx - clamp(wx, 0.85, 2.56))) ** 2 +
-                  (1.62 * (wy - 2.54)) ** 2 + (2.85 * (wz + 1.92)) ** 2)
-              r += 1.08 * strip
-              g += 0.64 * strip
-              b += 0.25 * strip
+            if (lampPower) {
+              const strip = night * smoothstep(0, 0.13, shelfTop - 0.1 - wy) /
+                (1 + (4 * (wx - clamp(wx, 0.76, 2.46))) ** 2 +
+                  (1.26 * (wy - shelfTop + 0.11)) ** 2 + (2.25 * (wz + 1.92)) ** 2)
+              const globe = night / (1 + 13.69 * ((wx - globeCenter[0]) ** 2 +
+                (wy - globeCenter[1]) ** 2 + (wz - globeCenter[2]) ** 2))
+              const bounce = night / (1 + (1.45 * (wx - clamp(wx, -1.8, 2.42))) ** 2 +
+                (1.2 * (wy - 1.3)) ** 2 + (1.65 * (wz + 0.14)) ** 2)
+              r += 1.08 * strip + 1.24 * globe + 0.31 * bounce
+              g += 0.64 * strip + 0.72 * globe + 0.18 * bounce
+              b += 0.25 * strip + 0.25 * globe + 0.075 * bounce
             }
           }
           // The diffuser itself changes brightness even in daylight.
@@ -534,7 +550,7 @@ export function softwareRenderer(canvas, vertices, atlas) {
             g *= shade
             b *= shade
           }
-          if (wy < 0.031) {
+          if (wy < 0.047 && vertices[i + 9] >= 0) {
             const tx = Math.floor((wx - floorLight.x) * floorLight.pixels)
             const ty = Math.floor((wz - floorLight.z) * floorLight.pixels)
             const shade = tx >= 0 && tx < floorLight.width && ty >= 0 && ty < floorLight.height

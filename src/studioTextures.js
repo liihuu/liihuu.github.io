@@ -1,4 +1,6 @@
 import { paintBasketball } from './floorObjects'
+import { catBed } from './sleepingCat'
+import { paintRug, rug } from './studioFabrics'
 import { keyboardKeys } from './keyboardLayout'
 import { lampBase } from './taskLamp'
 import { drinkSurface, objects, profile } from './studioObjects'
@@ -426,6 +428,8 @@ function paintFloorLight(g) {
   }
   shade(-2.40, 0.86, 0.65, 0.55, 0.13, 0.36, 0.28)
   shade(-2.48, 0.84, 0.45, 0.45, 0.027, 0.49, 0.225)
+  shade(catBed.x + 0.09, catBed.z + 0.025, 1.04, 0.85, 0.12, 0.33, 0.43)
+  shade(catBed.x, catBed.z, 1.01, 0.78, 0.036, 0.58, 0.39)
   shade(-0.63, 0.73, 1.16, 1.02, 0.24, 0.32, 0.5)
   for (let i = 0; i < 5; i++) {
     const a = 2 * Math.PI * i / 5
@@ -451,6 +455,7 @@ export function makeAtlas(portrait) {
     g.restore()
   }
   region(0, 0, floorLight.width, floorLight.height, () => paintFloorLight(g))
+  region(...rug.patch, () => paintRug(g))
   // Wrap the grain into a gutter so mipmap filtering across a floor tile edge
   // samples the adjoining planks, including where four tiles meet.
   const floorTile = woodTexture(960, 768, 64, true)

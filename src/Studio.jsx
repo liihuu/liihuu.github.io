@@ -10,15 +10,16 @@ import {
   makeAtlas,
   typingFrame,
 } from './studioTextures'
-import { HOME, centre, clamp, projectPoint } from './studioCamera'
+import { HOME, centre, clamp, projectPoint, smoothstep } from './studioCamera'
 import { gpuRenderer, softwareRenderer } from './studioRenderer'
+import { catBed } from './sleepingCat'
 import { createSteamPainter } from './steamPainter'
 import { createTypingMotion } from './typingMotion'
 import { pickPart, playContact, movePart } from './studioFeedback'
 import { DeskArcade } from './DeskArcade'
 import ThemeSwitcher from './ThemeSwitcher'
 import { applyTheme } from './themes'
-import { drinkSurface, objects, profile } from './studioObjects'
+import { bookSpines, drinkSurface, objects, profile, shelfTop } from './studioObjects'
 import qrcode from './assets/qrcode.png'
 
 function loadVisitCounter() {
@@ -30,6 +31,7 @@ function loadVisitCounter() {
 
 const interactiveFaces = [
   ...Object.entries(floorObjects),
+  ['cat', { label: '摸摸熟睡的小猫', x: catBed.x, y: 0.29, z: catBed.z, width: 0.86, height: 0.45 }],
   ['handheld', objects.handheld],
   ['portrait', objects.portrait],
   ['lampSwitch', { ...lampSwitch, label: '台灯电源开关' }],
@@ -62,11 +64,8 @@ const interactiveFaces = [
     'book' + i,
     {
       label: '弹奏书脊 · ' + name,
-      x: 1.02 + i * 0.14,
-      y: 2.8,
-      z: -1.875,
-      width: 0.116,
-      height: 0.3,
+      ...bookSpines[i],
+      y: shelfTop + bookSpines[i].height / 2,
     },
   ]),
 ]
@@ -165,6 +164,7 @@ export default function Studio({ initialTheme }) {
       screenPower = 1
     const active = new Map(),
       slideTargets = new Map()
+    const ears = parts.filter((p) => p.kind === 'catEar')
     function updateClockHands() {
       const node = clockHands.current
       if (!node) return
@@ -191,6 +191,15 @@ export default function Studio({ initialTheme }) {
         return
       }
       const kind = part.kind === 'windowSash' ? 'window' : part.kind
+      if (kind === 'cat' || kind === 'catEar') {
+        const now = performance.now()
+        for (const ear of ears) {
+          ear.base ??= model.slice(ear.start, ear.end)
+          active.set(ear, { start: now, from: active.get(ear)?.value ?? 0 })
+        }
+        refresh()
+        return
+      }
       const Audio = window.AudioContext || window.webkitAudioContext
       if (Audio) {
         audio ??= new Audio()
@@ -261,15 +270,18 @@ export default function Studio({ initialTheme }) {
           target.width = w
           target.height = h
         }
-        const a = Math.cos(yaw),
-          b = Math.sin(yaw),
-          c = Math.cos(pitch),
-          d = Math.sin(pitch)
+        // A steeper, closer view lets the desk, chair and foreground fill a tall screen.
+        const portraitFraming = 1 - smoothstep(0.5, 1.1, w / h)
+        const azimuth = yaw + 0.075 * portraitFraming
+        const elevation = pitch + 0.225 * portraitFraming
+        const a = Math.cos(azimuth),
+          b = Math.sin(azimuth),
+          c = Math.cos(elevation),
+          d = Math.sin(elevation)
         const matrix = [a, -b * d, b * c, 0, c, d, -b, -a * d, a * c]
-        const aspect = w / h
-        const span = 6.96 + 0.24 * clamp((0.95 - aspect) / 0.4, 0, 1)
+        const span = 6.96 - 0.4 * portraitFraming
         // Bound the visible room span even in unusually tall or wide windows.
-        const size = Math.max(Math.min(w / span, h / 5.35), w / 20, h / 20)
+        const size = Math.max(Math.min(w / span, h / 5.63), w / 20, h / 20)
         const floorMoved = !motion.matches && floor.step(Math.min(0.25, (now - lastDraw) / 1000))
         view = { matrix, centre, unit: size / ratio, width: w / ratio, height: h / ratio }
         if (dirty || floorMoved) {
@@ -282,7 +294,7 @@ export default function Studio({ initialTheme }) {
           plume.height = 160 * puffScale * c + 'px'
           plume.left = cupX - 48 * puffScale + 'px'
           plume.top = cupY - 144 * puffScale * c + 'px'
-          const [headX, headY] = projectPoint(view, -0.651, 1.874, 0.456)
+          const [headX, headY] = projectPoint(view, -0.651, 1.85, 0.44)
           mood.current.style.left = headX + 'px'
           mood.current.style.top = headY - unit * 0.34 + 'px'
           const [clockX, clockY] = projectPoint(
@@ -350,6 +362,10 @@ export default function Studio({ initialTheme }) {
               state.from + (state.to - state.from) * progress * progress * (3 - 2 * progress)
           } else if (progress === 1) {
             state.value = 0
+          } else if (part.kind === 'catEar') {
+            const twitch = Math.max(0, t - (part.earSide === 1 ? 0.085 : 0))
+            state.value = state.from * Math.exp(-15 * t) +
+              Math.sin(16 * twitch) ** 2 * Math.exp(-4.6 * twitch)
           } else if (part.kind === 'cup') {
             state.value =
               state.from * Math.exp(-16 * t) + 0.072 * Math.abs(Math.sin(16 * t)) * Math.exp(-5 * t)

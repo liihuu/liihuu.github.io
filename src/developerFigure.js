@@ -6,7 +6,7 @@ export function buildDeveloper({ tri, oval, tube, part = () => {} }) {
   const px = -0.68
   const tau = Math.PI * 2
   const skin = '#d69a77',
-    cloth = '#bc7356',
+    cloth = '#cf7550',
     denim = '#465566'
   const unit = (v) => {
     const length = Math.hypot(...v) || 1
@@ -316,7 +316,7 @@ export function buildDeveloper({ tri, oval, tube, part = () => {} }) {
       [0.89, 0.306, 0.221, 0.75],
       [0.92, 0.31, 0.222, 0.75],
     ],
-    '#9a5b46',
+    '#a85438',
   )
   const shirtSections = [
     [0.895, 0.304, 0.221, 0.75],
@@ -324,13 +324,13 @@ export function buildDeveloper({ tri, oval, tube, part = () => {} }) {
     [0.969, 0.335, 0.244, 0.736],
     [1.01, 0.321, 0.224, 0.735],
     [1.09, 0.313, 0.224, 0.715],
-    [1.18, 0.315, 0.239, 0.68],
-    [1.28, 0.341, 0.252, 0.653],
-    [1.38, 0.366, 0.26, 0.621],
-    [1.45, 0.385, 0.246, 0.594],
-    [1.495, 0.362, 0.215, 0.572],
-    [1.53, 0.295, 0.177, 0.564],
-    [1.55, 0.166, 0.134, 0.546],
+    [1.18, 0.332, 0.248, 0.685],
+    [1.28, 0.35, 0.259, 0.656],
+    [1.38, 0.37, 0.267, 0.629],
+    [1.45, 0.387, 0.25, 0.605],
+    [1.505, 0.366, 0.22, 0.594],
+    [1.553, 0.298, 0.185, 0.576],
+    [1.58, 0.152, 0.129, 0.546],
   ]
   // Cut two armholes into the shirt. The sleeves reuse the boundary vertices,
   // including their averaged normals, so the shoulder is one cloth surface.
@@ -380,8 +380,8 @@ export function buildDeveloper({ tri, oval, tube, part = () => {} }) {
     const wristX = px + 0.13 + side * 0.26,
       wristZ = -0.29 + side * 0.025
     const handPoint = (lateral, y, z) => {
-      const lift = 0.063 * Math.max(0, Math.min(1, (z + 0.225) / 0.24))
-      return [wristX + side * lateral, y + lift - 0.065 * lateral, wristZ + z]
+      const lift = 0.052 * Math.max(0, Math.min(1, (z + 0.225) / 0.24))
+      return [wristX + side * lateral, y + lift - 0.014 - 0.065 * lateral, wristZ + z]
     }
     function handRing(z, w, h, y, shift = 0) {
       return Array.from({ length: rim.length }, (_, j) => {
@@ -390,25 +390,29 @@ export function buildDeveloper({ tri, oval, tube, part = () => {} }) {
       })
     }
     const cuff = [
-      handRing(0.112, 0.074, 0.057, 1.399),
-      handRing(0.078, 0.079, 0.06, 1.402),
+      handRing(0.112, 0.08, 0.062, 1.403),
+      handRing(0.094, 0.079, 0.06, 1.403),
+      handRing(0.078, 0.081, 0.062, 1.404),
       handRing(0.038, 0.077, 0.058, 1.405),
       handRing(0.014, 0.073, 0.053, 1.405),
       handRing(0.014, 0.055, 0.037, 1.405),
     ]
     wrists.set(side, { handPoint, cuff })
-    const elbow = px + side * 0.388
+    const elbow = px + side * 0.379
     const stations = [
-      [px + side * 0.351, 1.407, 0.566, 0.132, 0.137],
-      [px + side * 0.372, 1.376, 0.493, 0.124, 0.13],
-      [elbow, 1.332, 0.411, 0.12, 0.127],
-      [elbow + side * 0.019, 1.263, 0.307, 0.112, 0.114],
-      [elbow + side * 0.025, 1.233, 0.247, 0.116, 0.111],
-      [elbow + side * 0.014, 1.232, 0.184, 0.109, 0.107],
-      [elbow, 1.249, 0.127, 0.098, 0.097],
-      [elbow - side * 0.013, 1.264, 0.078, 0.104, 0.103],
-      [(elbow + wristX) / 2, 1.377, -0.049, 0.094, 0.083],
-      [...handPoint(0, 1.399, 0.112), 0.074, 0.057],
+      [px + side * 0.356, 1.418, 0.569, 0.137, 0.145],
+      [px + side * 0.382, 1.374, 0.503, 0.13, 0.139],
+      [elbow + side * 0.02, 1.324, 0.434, 0.121, 0.131],
+      [elbow + side * 0.03, 1.289, 0.361, 0.123, 0.124],
+      [elbow + side * 0.029, 1.279, 0.302, 0.122, 0.118],
+      [elbow + side * 0.021, 1.294, 0.242, 0.108, 0.109],
+      [elbow + side * 0.014, 1.318, 0.192, 0.113, 0.113],
+      [elbow, 1.353, 0.122, 0.108, 0.105],
+      [elbow * 0.72 + wristX * 0.28, 1.392, 0.028, 0.1, 0.094],
+      [elbow * 0.46 + wristX * 0.54, 1.433, -0.057, 0.096, 0.081],
+      [elbow * 0.23 + wristX * 0.77, 1.45, wristZ + 0.16, 0.099, 0.076],
+      [elbow * 0.1 + wristX * 0.9, 1.449, wristZ + 0.129, 0.092, 0.072],
+      [...handPoint(0, 1.403, 0.112), 0.08, 0.062],
     ]
     const rings = stations.map(([x, y, z, w, h], j) => {
       // The last sleeve ring is the cuff's back edge in sleeve winding order.
@@ -426,9 +430,13 @@ export function buildDeveloper({ tri, oval, tube, part = () => {} }) {
         across = cross(up, tangent)
       return rim.map((_, i) => {
         const angle = (i * tau) / rim.length
-        return [x, y, z].map(
-          (v, k) => v + w * Math.cos(angle) * across[k] + h * Math.sin(angle) * up[k],
-        )
+        // A relaxed sleeve gathers above the cuff and along the inner elbow.
+        const gathering = 0.004 * Math.cos(5 * angle + j * 0.66 + side)
+        const crease = j === 5 ? 0.013 * Math.max(0, -Math.sin(angle)) : 0
+        const fold = gathering - crease
+        const dx = (w + fold) * Math.cos(angle)
+        const dy = (h + fold) * Math.sin(angle)
+        return [x, y, z].map((v, k) => v + dx * across[k] + dy * up[k])
       })
     })
     // Match the sleeve's rotation to the armhole before bridging the rings.
@@ -466,42 +474,56 @@ export function buildDeveloper({ tri, oval, tube, part = () => {} }) {
       )
   }
   emitCloth(shirtFaces)
-  // A folded hood drapes down the back, with two lips and a central seam.
-  torso(
-    [
-      [1.255, 0.033, 0.021, 0.899],
-      [1.282, 0.116, 0.044, 0.901],
-      [1.33, 0.189, 0.07, 0.886],
-      [1.39, 0.23, 0.096, 0.85],
-      [1.45, 0.246, 0.117, 0.795],
-      [1.51, 0.251, 0.14, 0.729],
-      [1.55, 0.216, 0.136, 0.68],
-      [1.564, 0.166, 0.091, 0.655],
-    ],
-    '#ad674f',
-    0.005,
+  // The hood hangs lower at its back seam. Roll the opening back inside
+  // the fabric so the inner lining is visible above the chair.
+  const hood = [
+    [1.282, 0.028, 0.013, 0.889, 0],
+    [1.323, 0.115, 0.052, 0.916, 0.017],
+    [1.391, 0.209, 0.085, 0.887, 0.042],
+    [1.466, 0.25, 0.112, 0.834, 0.052],
+    [1.514, 0.254, 0.135, 0.779, 0.05],
+    [1.536, 0.248, 0.14, 0.741, 0.046],
+    [1.554, 0.255, 0.156, 0.731, 0.047],
+    [1.582, 0.257, 0.168, 0.707, 0.045],
+    [1.61, 0.239, 0.177, 0.672, 0.036],
+    [1.622, 0.218, 0.17, 0.64, 0.03],
+    [1.622, 0.196, 0.154, 0.621, 0.025],
+    [1.612, 0.175, 0.135, 0.609, 0.019],
+    [1.591, 0.16, 0.124, 0.604, 0.014],
+    [1.553, 0.131, 0.108, 0.579, 0.007],
+  ].map(([y, rx, rz, z, sag], j) =>
+    Array.from({ length: 64 }, (_, i) => {
+      const a = (tau * i) / 64
+      const seam = i === 16 ? -0.006 : 0
+      const fold = seam + 0.006 * Math.cos(5 * a + 0.26 * j) + 0.004 * Math.sin(8 * a - 0.4 * j)
+      return [
+        px + (rx + fold) * Math.cos(a),
+        y - sag * Math.sin(a) + 0.005 * Math.sin(3 * a + 0.3 * j),
+        z + (rz + fold) * Math.sin(a),
+      ]
+    }),
   )
-  tube([px, 1.276, 0.935], [px, 1.36, 0.959], 0.005, 0.006, '#d28a68')
-  tube([px, 1.36, 0.959], [px, 1.427, 0.929], 0.006, 0.005, '#d28a68')
+  skinSurface(hood.slice(0, 11), '#d97b4f')
+  skinSurface(hood.slice(10), '#a64d38')
   // Roll the collar inward around the base of the neck, higher at the nape.
   skinSurface(
     [
-      [1.53, 0.167, 0.114],
-      [1.561, 0.167, 0.12],
-      [1.578, 0.147, 0.111],
-      [1.582, 0.13, 0.102],
-      [1.576, 0.111, 0.089],
+      [1.553, 0.17, 0.122],
+      [1.583, 0.167, 0.127],
+      [1.601, 0.148, 0.122],
+      [1.606, 0.13, 0.104],
+      [1.589, 0.1, 0.089],
     ].map(([y, rx, rz]) =>
       Array.from({ length: 64 }, (_, i) => {
         const a = (tau * i) / 64
         return [px + rx * Math.cos(a), y + 0.009 * Math.sin(a), 0.533 + rz * Math.sin(a)]
       }),
     ),
-    '#995a44',
+    '#ae5437',
   )
 
   // Elliptical facial sections narrow at the jaw and flatten across the cheeks.
-  const headOrigin = [px + 0.029, 1.874, 0.456]
+  const headOrigin = [px + 0.029, 1.85, 0.44]
   const screen = objects.project
   const dx = screen.x - headOrigin[0],
     dz = screen.z - headOrigin[2]
@@ -573,7 +595,7 @@ export function buildDeveloper({ tri, oval, tube, part = () => {} }) {
     const jaw = facePoint(a, jawY),
       above = facePoint(a, jawY + 0.001)
     const base = [px + 0.145 * side, 1.547 + 0.008 * back, 0.538 + 0.114 * back]
-    const inset = [px + 0.077 * side, 1.613 + 0.006 * back, 0.522 + 0.067 * back]
+    const inset = [px + 0.1 * side, 1.615 + 0.006 * back, 0.505 + 0.092 * back]
     const under = jaw.map((v, k) => v - (above[k] - v) * 18)
     const points = Array.from({ length: neckSteps }, (_, j) => {
       const t = j / neckSteps,
@@ -603,25 +625,25 @@ export function buildDeveloper({ tri, oval, tube, part = () => {} }) {
     return Array.from({ length: hairColumns }, (_, i) => {
       const a = (tau * i) / hairColumns
       const fringe = Math.max(0, -Math.sin(a))
-      const roots = 8 * a + 1.25 * Math.sin(2 * a + 0.4) + 0.48 * Math.sin(5 * a)
-      const flow = roots - 1.8 * t
+      const roots = 12 * a + 1.25 * Math.sin(2 * a + 0.4) + 0.72 * Math.sin(5 * a)
+      const flow = roots - 2.4 * t + 0.5 * Math.sin(Math.PI * t)
       const lock = (1 + Math.cos(flow)) * 0.5
       const edge =
         0.003 -
         0.113 * Math.sin(a) +
         0.043 * fringe * Math.cos(a) -
-        (0.007 + 0.015 * fringe) * ((1 + Math.cos(roots)) * 0.5) ** 2 -
+        (0.018 + 0.014 * fringe) * ((1 + Math.cos(roots)) * 0.5) ** 2 -
         0.014 * Math.cos(3 * a - 0.6)
       const start = Math.asin((edge - 0.04) / 0.265)
       const latitude = start + (Math.PI / 2 - start) * t
       const ring = Math.cos(latitude)
-      const sweep = a + 0.85 * t + 0.2 * Math.sin(a) * Math.sin(Math.PI * t)
+      const sweep = a + 0.49 * t + 0.14 * Math.sin(a) * Math.sin(Math.PI * t)
       const relief =
-        (0.011 * lock ** 2 + 0.0025 * Math.cos(2 * flow + 0.4) + 0.004 * Math.sin(3 * a + 0.6)) *
+        (0.018 * lock ** 1.6 + 0.003 * Math.sin(2 * flow) + 0.005 * Math.sin(3 * a + 0.6)) *
         ring
-      const y = 0.04 + 0.265 * Math.sin(latitude)
+      const y = 0.04 + 0.265 * Math.sin(latitude) + relief * Math.sin(Math.PI * t)
       const [edgeX, edgeZ, centerZ] = faceSection(edge)
-      const ramp = Math.min(1, t / 0.24)
+      const ramp = Math.min(1, t / 0.18)
       const blend = ramp * ramp * (3 - 2 * ramp)
       const rx = ((edgeX * 0.993) / Math.cos(start)) * (1 - blend) + (0.247 + relief) * blend
       const rz = ((edgeZ * 0.993) / Math.cos(start)) * (1 - blend) + (0.246 + relief) * blend
@@ -632,7 +654,7 @@ export function buildDeveloper({ tri, oval, tube, part = () => {} }) {
       ])
     })
   })
-  skinSurface(hairPoints, '#463c38', undefined, [-2, -1])
+  skinSurface(hairPoints, '#403433', undefined, [-2, -1])
   // Taper each feature into the skin and follow the curvature at the temples.
   function feature(x0, x1, profile, color, offset = 0.001) {
     let previous
@@ -764,7 +786,7 @@ export function buildDeveloper({ tri, oval, tube, part = () => {} }) {
     part('typingHand', { side })
     const { handPoint, cuff } = wrists.get(side)
     emitCloth(sleeveFaces.get(side))
-    skinSurface(cuff, '#a46047', (j) => side * [0.28, 0.3, 0.36, 0.4, 0.4][j])
+    skinSurface(cuff, '#ab573b')
     // The finger bases follow the knuckle arch, with a shorter little-finger
     // edge. Across the palm, the heel pads sit either side of a shallow hollow.
     const fingers = [
