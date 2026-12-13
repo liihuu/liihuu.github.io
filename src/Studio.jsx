@@ -21,6 +21,13 @@ import { applyTheme } from './themes'
 import { drinkSurface, objects, profile } from './studioObjects'
 import qrcode from './assets/qrcode.png'
 
+function loadVisitCounter() {
+  const script = document.createElement('script')
+  script.async = true
+  script.src = 'https://cdn.busuanzi.cc/busuanzi/3.6.9/busuanzi.min.js'
+  document.head.append(script)
+}
+
 const interactiveFaces = [
   ...Object.entries(floorObjects),
   ['handheld', objects.handheld],
@@ -260,9 +267,9 @@ export default function Studio({ initialTheme }) {
           d = Math.sin(pitch)
         const matrix = [a, -b * d, b * c, 0, c, d, -b, -a * d, a * c]
         const aspect = w / h
-        const span = 6.05 + 0.65 * clamp((aspect - 0.8) / 0.6, 0, 1)
+        const span = 6.96 + 0.24 * clamp((0.95 - aspect) / 0.4, 0, 1)
         // Bound the visible room span even in unusually tall or wide windows.
-        const size = Math.max(Math.min(w / span, h / 5.12), w / 20, h / 20)
+        const size = Math.max(Math.min(w / span, h / 5.35), w / 20, h / 20)
         const floorMoved = !motion.matches && floor.step(Math.min(0.25, (now - lastDraw) / 1000))
         view = { matrix, centre, unit: size / ratio, width: w / ratio, height: h / ratio }
         if (dirty || floorMoved) {
@@ -319,9 +326,9 @@ export default function Studio({ initialTheme }) {
         const typing = typingFrame(now - typingStart - typingPause - pausedNow)
         const count = motion.matches ? Infinity : typing.count
         const stage = chartStage(count)
-        const chartChanged = stage !== previousStage || stage < 3
+        const chartChanged = stage >= 3 && stage !== previousStage
         const codeChanged = count !== previousCount
-        if (chartChanged) drawChartPreview(editorContext, stage, now - typingStart)
+        if (chartChanged) drawChartPreview(editorContext, stage)
         if (codeChanged) drawEditorCode(editorContext, count)
         const changed = chartChanged || codeChanged
         previousStage = stage
@@ -377,17 +384,18 @@ export default function Studio({ initialTheme }) {
           loading = null
           overlay.inert = true
           overlay.style.pointerEvents = 'none'
-          if (motion.matches) overlay.remove()
+          const finishLoading = () => {
+            overlay.remove()
+            loadVisitCounter()
+          }
+          if (motion.matches) finishLoading()
           else {
             const fade = overlay.animate([{ opacity: 1 }, { opacity: 0 }], {
               duration: 220,
               easing: 'ease-out',
               fill: 'forwards',
             })
-            fade.finished.then(
-              () => overlay.remove(),
-              () => overlay.remove(),
-            )
+            fade.finished.then(finishLoading, finishLoading)
           }
         }
         lastDraw = now
@@ -498,7 +506,20 @@ export default function Studio({ initialTheme }) {
   }, [portrait])
   return (
     <main className="studio-room" aria-label="liihuu 的三维工作室">
-      <h1 className="sr-only">liihuu · 前端开发工程师 · KLineChart 作者</h1>
+      <h1 className="studio-identity">
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          title="查看个人名片和联系方式"
+          onClick={() => dialog.current.showModal()}
+        >
+          <img src="/avatar.jpg" alt="" width="52" height="52" />
+          <span>
+            <strong>{profile.name}</strong>
+            <span>{profile.role} · KLineChart 作者</span>
+          </span>
+        </button>
+      </h1>
       <canvas className="room-canvas outline" ref={fallback} aria-hidden="true" />
       <canvas
         className="room-canvas"
@@ -547,6 +568,9 @@ export default function Studio({ initialTheme }) {
         />
       ))}
       <ThemeSwitcher theme={theme} onChange={switchScene} />
+      <span className="visit-count" id="busuanzi_container_site_pv" style={{ display: 'none' }}>
+        累计访问 <span id="busuanzi_value_site_pv" /> 次
+      </span>
       {arcade && <DeskArcade onClose={() => setArcade(false)} />}
       <div className="view-controls">
         <span className="view-hint">
@@ -571,7 +595,6 @@ export default function Studio({ initialTheme }) {
         ref={dialog}
         className="detail contact"
         aria-labelledby="panel-title"
-        onClose={() => hitAreas.current.portrait?.focus({ preventScroll: true })}
         onClick={(e) => {
           if (e.target === dialog.current) dialog.current.close()
         }}

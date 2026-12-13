@@ -72,8 +72,11 @@ for (const character of editorSource) {
   strokes.push({ time: elapsed, label, side, finger })
 }
 
+// Open on the indicator edit, with data already on screen. On subsequent
+// edits the preview keeps the last successful frame until new bars arrive.
+const startPhase = strokes[completedAt[3] - 1].time
 export function typingFrame(time) {
-  const phase = time % (elapsed + 2300)
+  const phase = (time + startPhase) % (elapsed + 2300)
   let next = strokes.findIndex((stroke) => stroke.time > phase)
   if (next === -1) next = strokes.length
   const nearby = []
@@ -211,7 +214,7 @@ export function drawScreen(g) {
   g.restore()
 }
 
-export function drawChartPreview(g, stage, time = 0) {
+export function drawChartPreview(g, stage) {
   const { rect, label } = screenBrush(g)
   const up = '#68d9bb',
     down = '#f28f96',
@@ -222,22 +225,6 @@ export function drawChartPreview(g, stage, time = 0) {
   rect(465, 31, 559, 31, '#2b333d')
   label('本地预览   /   localhost:5173', 481, 52, 13, ink)
   if (stage >= 2) label('DEMO   ·   15 分钟', 481, 84, 16, ink)
-  if (stage < 3) {
-    const angle = (time * Math.PI * 2) / 1000
-    g.save()
-    g.lineWidth = 3
-    g.lineCap = 'round'
-    g.strokeStyle = '#cbd6d9'
-    g.beginPath()
-    g.arc(744.5, 240, 12, 0, Math.PI * 2)
-    g.stroke()
-    g.strokeStyle = up
-    g.beginPath()
-    g.arc(744.5, 240, 12, angle, angle + Math.PI * 0.75)
-    g.stroke()
-    g.restore()
-    return
-  }
   // A repeatable demo session, with OHLC, average and volume sharing the same bars.
   let seed = 7919
   const random = () => (seed = (1664525 * seed + 1013904223) >>> 0) / 4294967296
@@ -337,6 +324,118 @@ export function drawChartPreview(g, stage, time = 0) {
   label('VOL', left, 339, 11, muted, true)
 }
 
+// Bend a cross section of growth rings along each board. The same wood is
+// sampled by both renderers, once at startup, with a fixed grain on reload.
+function woodTexture(width, height, plankHeight, isFloor) {
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  const brush = canvas.getContext('2d')
+  const pixels = brush.createImageData(width, height)
+  const [red, green, blue] = isFloor ? [211, 180, 149] : [191, 137, 92]
+  let seed = isFloor ? 137 : 571
+  function random() {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
+    return seed / 4294967296
+  }
+  const values = Float32Array.from({ length: 4096 }, () => 2 * random() - 1)
+  function noise(t) {
+    const i = Math.floor(t)
+    const a = values[i & 4095]
+    return a + (values[(i + 1) & 4095] - a) * (t - i)
+  }
+  for (let row = 0; row < height; row += plankHeight) {
+    const offset = isFloor ? Math.floor(random() * width) : 0
+    const ends = isFloor
+      ? [1, 2].map((n) => Math.round(width * (n / 3 + (random() - 0.5) * 0.11)))
+      : []
+    ends.push(width)
+    let start = 0
+    for (const end of ends) {
+      const phase = random() * 4096
+      const tone = (random() - 0.5) * (isFloor ? 21 : 9)
+      const tint = (random() - 0.5) * 7
+      const knotX = start + (end - start) * (0.15 + random() * 0.7)
+      const knotY = (random() * 2.4 - 0.7) * plankHeight
+      const knotSize = 0.75 + 0.3 * noise(phase)
+      const grainScale = 0.7 + 0.6 * random()
+      for (let x = start; x < end; x++) {
+        const drift = 4 * noise(phase + x / 140) + 0.75 * noise(phase + x / 35)
+        const slope = grainScale + 0.065 * noise(phase + x / 92)
+        const dx = (x - knotX) / (36 * knotSize)
+        const column = (offset + x) % width
+        for (let y = 0; y < plankHeight; y++) {
+          const dy = (y - knotY) / (7 * knotSize)
+          const knot = 1 / (1 + dx * dx + dy * dy)
+          const ring = (y - 9 * knotSize * dy * knot) * slope + drift
+          const bands = 10 * noise(phase + ring / 10) + 8 * noise(phase + ring / 2)
+          const fibres = 7 * noise(phase + ring * 1.7 + x / 45) + 8 * (random() - 0.5)
+          let shade = tone + bands + fibres - 48 * knot * knot * knot
+          if (isFloor) {
+            if (y === 0) shade -= 48
+            else if (x === start) shade -= 32
+            else if (y === 1 || x === start + 1) shade += 11
+          }
+          const i = 4 * ((row + y) * width + column)
+          pixels.data[i] = red + shade * 0.92
+          pixels.data[i + 1] = green + shade
+          pixels.data[i + 2] = blue + shade + tint
+          pixels.data[i + 3] = 255
+        }
+      }
+      start = end
+    }
+  }
+  brush.putImageData(pixels, 0, 0)
+  return canvas
+}
+
+// Ambient contact on the floor is independent of camera and time of day.
+// The upper left of the atlas is free because the editor has its own texture.
+export const floorLight = { x: -3, z: -2.25, pixels: 128, width: 960, height: 640 }
+function paintFloorLight(g) {
+  const { x, z, pixels, width, height } = floorLight
+  g.fillStyle = '#ffffff'
+  g.fillRect(0, 0, width, height)
+  // Blur the silhouettes in pixel space, keeping a tighter shadow at the contacts.
+  function shade(cx, cz, w, d, blur, opacity, radius = 0.04) {
+    g.save()
+    g.fillStyle = 'black'
+    g.globalAlpha = opacity
+    // Offset the source shape outside the clip so only its soft shadow is drawn.
+    g.shadowColor = 'black'
+    g.shadowBlur = 2 * blur * pixels
+    g.shadowOffsetX = width
+    g.beginPath()
+    g.roundRect(
+      (cx - x - w / 2) * pixels - width,
+      (cz - z - d / 2) * pixels,
+      w * pixels,
+      d * pixels,
+      radius * pixels,
+    )
+    g.fill()
+    g.restore()
+  }
+  shade(0.23, -1.06, 4.77, 1.67, 0.42, 0.37)
+  shade(1.92, -1.04, 0.98, 1.55, 0.16, 0.29)
+  shade(1.82, -0.98, 0.88, 1.37, 0.036, 0.56)
+  for (const z of [-1.66, -0.32]) {
+    shade(-1.87, z, 0.34, 0.26, 0.09, 0.3)
+    shade(-1.97, z, 0.16, 0.16, 0.023, 0.58)
+  }
+  shade(-2.40, 0.86, 0.65, 0.55, 0.13, 0.36, 0.28)
+  shade(-2.48, 0.84, 0.45, 0.45, 0.027, 0.49, 0.225)
+  shade(-0.63, 0.73, 1.16, 1.02, 0.24, 0.32, 0.5)
+  for (let i = 0; i < 5; i++) {
+    const a = 2 * Math.PI * i / 5
+    const x = -0.68 + 0.471 * Math.cos(a), z = 0.77 + 0.471 * Math.sin(a)
+    shade(x, z, 0.16, 0.14, 0.036, 0.46, 0.07)
+  }
+  for (const side of [-1, 1])
+    shade(-0.68 + 0.208 * side, -0.2 + side * 0.055, 0.24, 0.44, 0.04, 0.54, 0.105)
+}
+
 export function makeAtlas(portrait) {
   const atlas = document.createElement('canvas')
   atlas.width = atlas.height = 2048
@@ -351,32 +450,10 @@ export function makeAtlas(portrait) {
     draw()
     g.restore()
   }
+  region(0, 0, floorLight.width, floorLight.height, () => paintFloorLight(g))
   // Wrap the grain into a gutter so mipmap filtering across a floor tile edge
   // samples the adjoining planks, including where four tiles meet.
-  const floorTile = document.createElement('canvas')
-  floorTile.width = 960
-  floorTile.height = 768
-  {
-    const g = floorTile.getContext('2d')
-    g.fillStyle = '#b98a64'
-    g.fillRect(0, 0, 960, 768)
-    for (let i = 0; i < 12; i++) {
-      const y = i * 64
-      g.fillStyle = ['#cfa67e', '#d9b18a', '#d3aa83', '#deba94'][i % 4]
-      g.fillRect(0, y + 2, 1000, 61)
-      g.fillStyle = '#b58d6b'
-      for (let j = 0; j < 3; j++) g.fillRect((i % 3) * 110 + j * 370, y + 2, 2, 61)
-      g.strokeStyle = '#bd946d66'
-      g.lineWidth = 1
-      for (let k = 0; k < 4; k++) {
-        const x = (i * 131 + k * 223) % 850
-        g.beginPath()
-        g.moveTo(x, y + 9 + k * 13)
-        g.bezierCurveTo(x + 55, y + 3 + k * 13, x + 78, y + 16 + k * 13, x + 145, y + 9 + k * 13)
-        g.stroke()
-      }
-    }
-  }
+  const floorTile = woodTexture(960, 768, 64, true)
   region(0, 660, 1024, 816, () => {
     g.translate(32, 24)
     g.fillStyle = g.createPattern(floorTile, 'repeat')
@@ -407,28 +484,48 @@ export function makeAtlas(portrait) {
     g.beginPath()
     g.roundRect(6, 6, 884, 275, 23)
     g.stroke()
+    g.shadowBlur = 12
+    g.shadowColor = '#0a1419b0'
+    g.fillStyle = '#273235'
+    g.beginPath()
+    g.ellipse(773, 171, 39, 43, 0, 0, Math.PI * 2)
+    g.fill()
   })
-  region(0, 1480, 1000, 480, () => {
-    g.fillStyle = '#bd895f'
-    g.fillRect(0, 0, 1000, 480)
-    // Long, irregular grain and low contact shadows in tabletop coordinates.
-    for (let i = 0; i < 185; i++) {
-      const y = i * 2.65,
-        x = ((i * 137) % 1160) - 230
-      g.strokeStyle = i % 4 ? 'rgba(105,67,44,.11)' : 'rgba(246,201,147,.22)'
-      g.lineWidth = i % 3 === 0 ? 1.25 : 0.65
+  // A small landscape print above the lamp. Each ridge recedes into the haze.
+  region(1090, 1014, 316, 228, () => {
+    const sky = g.createLinearGradient(0, 0, 0, 190)
+    sky.addColorStop(0, '#e4d6be')
+    sky.addColorStop(0.7, '#ffe3b5')
+    sky.addColorStop(1, '#a5bbae')
+    g.fillStyle = sky
+    g.fillRect(0, 0, 316, 228)
+    g.fillStyle = '#d9643d'
+    g.beginPath()
+    g.arc(214, 68, 33, 0, 2 * Math.PI)
+    g.fill()
+    for (const [i, color] of ['#b6b9a4', '#8baba2', '#5d8983', '#365f60', '#1c4144'].entries()) {
+      g.fillStyle = color
       g.beginPath()
-      g.moveTo(x, y)
-      g.bezierCurveTo(
-        x + 115,
-        y - 9 * Math.sin(i * 0.11),
-        x + 209,
-        y + 12 * Math.cos(i * 0.12),
-        x + 325 + (i % 190),
-        y + 2,
-      )
-      g.stroke()
+      g.moveTo(0, 228)
+      for (let x = 0; x <= 316; x++) {
+        const ridge = 22 * Math.sin(x * 0.021 + i * 1.3) + 8 * Math.cos(x * 0.052 + i)
+        const detail = 3 * Math.sin(x * 0.14 + i) + Math.sin(x * 0.76)
+        g.lineTo(x, 98 + i * 23 + ridge + detail)
+      }
+      g.lineTo(316, 228)
+      g.fill()
     }
+  })
+  // The left edge of the tabletop is at U=0, so its gutter wraps around
+  // to the far side of the atlas when the GPU samples lower mip levels.
+  const desk = woodTexture(1000, 480, 120, false)
+  g.save()
+  g.translate(0, 1480)
+  g.fillStyle = g.createPattern(desk, 'repeat')
+  g.fillRect(0, -8, 1016, 504)
+  g.fillRect(2032, -8, 16, 504)
+  g.restore()
+  region(0, 1480, 1000, 480, () => {
     const handheld = objects.handheld
     const pixelsX = 1000 / 4.64,
       pixelsZ = 480 / 1.64

@@ -20,8 +20,13 @@ export const clockCenter = [-0.34, 3.48, -2.17]
 
 export function studioModel(parts = []) {
   const vertices = []
+  // Negative U values distinguish untextured finishes in the lighting shader.
+  const matte = [-1, -1], enamel = [-3, -1], cloth = [-4, -1]
+  const finishes = { lamp: enamel, cup: enamel, mouse: enamel, chair: cloth, developer: cloth }
+  let finish = matte
   function part(kind, details) {
     if (parts.length) parts[parts.length - 1].end = vertices.length
+    finish = finishes[kind] ?? matte
     parts.push({ kind, start: vertices.length, end: vertices.length, ...details })
   }
   const colors = new Map()
@@ -33,7 +38,7 @@ export function studioModel(parts = []) {
         ...p,
         ...(normals?.[i] || flat),
         ...colors.get(color),
-        ...(uvs?.[i] || [-1, -1]),
+        ...(uvs?.[i] || finish),
         movement[i],
       ),
     )
@@ -180,8 +185,8 @@ export function studioModel(parts = []) {
         uv(32, 684, 960, 768),
       )
     }
-  // Negative UVs select untextured materials. The second component selects the neutral lighting for wall finishes.
-  const plasterColor = '#d7d4c9'
+  // Negative V distinguishes plaster from the other untextured surfaces.
+  const plasterColor = '#e2e1d8'
   const wallFinishUV = Array(4).fill([-1, -2])
   box(
     (roomEnd - 3.1) / 2,
@@ -202,7 +207,7 @@ export function studioModel(parts = []) {
       0.13,
       top - bottom,
       right - left,
-      plasterColor,
+      '#b7c9bd',
       wallFinishUV,
     )
   }
@@ -250,8 +255,20 @@ export function studioModel(parts = []) {
       bottom = y - height / 2
     quad([l, bottom, z], [r, bottom, z], [r, top, z], [l, top, z], '#ffffff', uv(...texture))
   }
+  // A shallow painted sill projects into the room, clear of both sliding leaves.
+  shell(
+    -2.93,
+    -0.08,
+    [
+      [1.015, 0.29, 2.91, 0.025],
+      [1.025, 0.31, 2.93, 0.028],
+      [1.074, 0.31, 2.93, 0.028],
+      [1.08, 0.30, 2.92, 0.025],
+    ],
+    '#f3f1e4',
+  )
   part('window')
-  const aluminum = '#b1b0ab',
+  const aluminum = '#dadfd9',
     pullFinish = '#696b68',
     frameWidth = 0.068
   const glassX = -3.075,
@@ -364,10 +381,46 @@ export function studioModel(parts = []) {
     pullFinish,
   )
 
+  // Box frame with a recessed print, paper mat and separate timber rails.
+  part('print')
+  const artX = -2.165, artY = 3.075
+  box(artX, artY, -2.194, 1.01, 0.79, 0.042, '#f6eee0')
+  for (const sign of [-1, 1]) {
+    box(artX, artY + sign * 0.406, -2.176, 1.066, 0.028, 0.078, '#795438')
+    box(artX + sign * 0.519, artY, -2.176, 0.028, 0.784, 0.078, '#885f3b')
+  }
+  quad(
+    [artX - 0.432, artY - 0.311, -2.172],
+    [artX + 0.432, artY - 0.311, -2.172],
+    [artX + 0.432, artY + 0.311, -2.172],
+    [artX - 0.432, artY + 0.311, -2.172],
+    '#ffffff',
+    uv(1090, 1014, 316, 228),
+  )
+
   part('clock')
   const [clockX, clockY, clockZ] = clockCenter
-  oval(clockX, clockY, clockZ, 0.3, 0.3, 0.035, '#415751')
-  oval(clockX, clockY, clockZ + 0.018, 0.258, 0.258, 0.024, '#f1e9d8')
+  const bezel = [
+    [-0.045, 0.285, '#34463f'],
+    [-0.026, 0.298, '#3c544c'],
+    [0.036, 0.298, '#466157'],
+    [0.05, 0.289, '#658477'],
+    [0.05, 0.264, '#446057'],
+    [0.045, 0.258, '#d3af70'],
+    [0.04, 0.254, '#89734e'],
+  ]
+  for (let i = 0; i < 80; i++) {
+    const onRim = (k, [z, r]) => [
+      clockX + r * Math.cos(k * TAU / 80),
+      clockY + r * Math.sin(k * TAU / 80),
+      clockZ + z,
+    ]
+    for (let j = 1; j < bezel.length; j++) {
+      const a = bezel[j - 1], b = bezel[j]
+      quad(onRim(i, a), onRim(i + 1, a), onRim(i + 1, b), onRim(i, b), b[2])
+    }
+    tri([[clockX, clockY, clockZ + 0.04], onRim(i, bezel.at(-1)), onRim(i + 1, bezel.at(-1))], '#fff8e6')
+  }
   for (let i = 0; i < 60; i++) {
     const angle = (i * TAU) / 60,
       hour = i % 5 === 0
@@ -390,7 +443,12 @@ export function studioModel(parts = []) {
   part('shelf')
   // Shelves, books and a trailing houseplant furnish the back wall.
   box(1.71, 2.6, -1.99, 1.95, 0.09, 0.45, wood)
-  for (const x of [1.06, 2.37]) box(x, 2.49, -2.1, 0.08, 0.22, 0.13, edge)
+  box(1.71, 2.55, -1.92, 1.71, 0.013, 0.045, '#f6e7c7')
+  for (const x of [1.06, 2.37]) {
+    box(x, 2.445, -2.192, 0.064, 0.22, 0.046, charcoal)
+    box(x, 2.536, -2.028, 0.064, 0.038, 0.338, charcoal)
+    tube([x, 2.363, -2.178], [x, 2.526, -1.918], 0.014, 0.014, charcoal)
+  }
   const bookRed = '#b85b42'
   const spines = [bookRed, '#e5b871', '#425e62', '#f0d5a9', '#658e84']
   spines.forEach((color, i) => {
@@ -400,7 +458,9 @@ export function studioModel(parts = []) {
     box(x, 2.65 + h / 2, -2.0, 0.099, h - 0.018, 0.218, '#dfcfaf')
     for (const offset of [-0.053, 0.053]) box(x + offset, 2.65 + h / 2, -2, 0.012, h, 0.24, color)
     box(x, 2.65 + h / 2, -1.885, 0.116, h, 0.018, color)
-    box(1.02 + i * 0.14, 2.71, -1.877, 0.08, 0.014, 0.012, cream)
+    box(x, 2.693, -1.875, 0.079, 0.012, 0.004, cream)
+    for (let k = 0; k < 2; k++)
+      box(x, 2.65 + h - 0.047 - 0.018 * k, -1.875, 0.083 - 0.023 * k, 0.006, 0.004, cream)
   })
   function planter(x, y, z, r, h, color) {
     tube([x, y, z], [x, y + 0.94 * h, z], r * 0.76, r, color)
@@ -493,6 +553,47 @@ export function studioModel(parts = []) {
         vineGreens[(j + v) % 4],
       )
       node = next
+    }
+  }
+
+  // A bird of paradise in a glazed planter beside the window. Shape each
+  // blade around its rising stem, folding the sides away from the midrib.
+  part('windowPlant')
+  const plantX = -2.48, plantZ = 0.84
+  tube([plantX, 0.03, plantZ], [plantX, 0.064, plantZ], 0.206, 0.225, '#af7354')
+  tube([plantX, 0.064, plantZ], [plantX, 0.087, plantZ], 0.225, 0.224, '#c08a69')
+  const soil = planter(plantX, 0.087, plantZ, 0.243, 0.39, '#f1e4cf')
+  const greens = ['#407554', '#699554', '#42764e', '#568b5b', '#32694b']
+  for (let i = 0; i < 13; i++) {
+    const a = i * 2.4, dx = Math.cos(a), dz = Math.sin(a)
+    const height = 0.26 + 0.038 * i + 0.04 * Math.cos(4 * a)
+    const reach = 0.23 - 0.012 * i
+    const root = [plantX + 0.057 * dx, soil, plantZ + 0.057 * dz]
+    const stem = [plantX + reach * dx, soil + height, plantZ + reach * dz]
+    tube(root, stem, 0.013, 0.006, '#627a3b')
+    const length = 0.30 + 0.065 * Math.sin(i * 1.6)
+    const rise = 0.25 + 0.022 * i
+    const drop = 0.43 - 0.018 * i
+    const tilt = 0.64 * Math.sin(a + 0.9)
+    const color = greens[i % greens.length]
+    const rows = Array.from({ length: 17 }, (_, j) => {
+      const t = j / 16, s = Math.sin(Math.PI * t)
+      const width = 0.105 * s ** 0.72 * (1.15 - 0.22 * t)
+      const offset = length * t, bend = 0.055 * t * t
+      return [-1, -0.58, -0.05, 0.05, 0.58, 1].map((u) => {
+        const across = u * width
+        const curl = 0.01 * s * Math.sin(17 * t + a) * u ** 3
+        return [
+          stem[0] + offset * dx - (bend + across) * dz,
+          stem[1] + rise * t - drop * t * t + across * tilt - 0.31 * Math.abs(across) + curl,
+          stem[2] + offset * dz + (bend + across) * dx,
+        ]
+      })
+    })
+    for (let j = 1; j < rows.length; j++) {
+      const from = rows[j - 1], to = rows[j]
+      for (let k = 0; k < 5; k++)
+        quad(from[k], from[k + 1], to[k + 1], to[k], k === 2 ? '#98ad62' : color)
     }
   }
 
@@ -961,28 +1062,37 @@ export function studioModel(parts = []) {
   }
   oval(cupX - 0.045, liquidY + 0.001, cupZ - 0.032, 0.035, 0.0008, 0.007, '#be8962')
   const handleAngle = Math.PI / 6
-  function handlePoint(t) {
-    const radius = 0.13 + 0.12 * Math.sin(t)
-    return [
-      cupX + radius * Math.cos(handleAngle),
-      1.44 + 0.09 * Math.cos(t),
-      cupZ + radius * Math.sin(handleAngle),
-    ]
-  }
-  for (let i = 0; i < 12; i++) {
-    tube(
-      handlePoint((i * Math.PI) / 12),
-      handlePoint(((i + 1) * Math.PI) / 12),
-      0.027,
-      0.027,
-      '#e0ba83',
-    )
+  // Sweep a single glazed surface around the handle, with flared joins.
+  const outward = [Math.cos(handleAngle), 0, Math.sin(handleAngle)]
+  const side = [-outward[2], 0, outward[0]]
+  let previousRing
+  for (let i = 0; i <= 28; i++) {
+    const angle = (i * Math.PI) / 28
+    const offset = 0.12 + 0.13 * Math.sin(angle)
+    const center = [cupX + offset * outward[0], 1.44 + 0.09 * Math.cos(angle), cupZ + offset * outward[2]]
+    const axis = unit([0.09 * Math.sin(angle) * outward[0], 0.13 * Math.cos(angle), 0.09 * Math.sin(angle) * outward[2]])
+    const radius = 0.024 + 0.012 * Math.cos(angle) ** 8
+    const ring = Array.from({ length: 16 }, (_, j) => {
+      const a = j * TAU / 16
+      const n = axis.map((value, k) => value * Math.cos(a) + side[k] * Math.sin(a))
+      return { p: center.map((v, k) => v + radius * n[k]), n }
+    })
+    if (previousRing) {
+      for (let j = 0; j < ring.length; j++) {
+        const k = (j + 1) % ring.length
+        const a = previousRing[j], b = previousRing[k], c = ring[k], d = ring[j]
+        tri([a.p, b.p, c.p], '#e0ba83', [a.n, b.n, c.n])
+        tri([a.p, c.p, d.p], '#e0ba83', [a.n, c.n, d.n])
+      }
+    }
+    previousRing = ring
   }
   part('lamp')
   buildTaskLamp({ tri, tube, part })
 
   buildFloorObjects({ part, tri })
   buildChair({ part, tri, tube, shell })
+  part('developer')
   buildDeveloper({ tri, oval, tube, shell, part })
   parts[parts.length - 1].end = vertices.length
   return new Float32Array(vertices)

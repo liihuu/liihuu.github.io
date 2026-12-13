@@ -2,138 +2,233 @@ import { diffuserRadius, lampAxis, lampLight } from './taskLamp'
 import { objects } from './studioObjects'
 import { createWindowSky } from './windowView'
 import { HOME, centre, clamp, smoothstep } from './studioCamera'
+import { createDepthPass, createProgram, sunDirection } from './studioDepth'
+import { floorLight } from './studioTextures'
 
 const vertexSource = `
   attribute vec3 position, normal, color;
   attribute vec2 uv;
-  uniform mediump mat3 camera;
-  uniform vec2 scale;
-  varying vec3 world;
-  varying vec3 tint;
-  varying vec3 surfaceNormal;
+  uniform highp mat3 camera;
+  uniform highp vec2 scale;
+  varying vec3 world, tint, surfaceNormal;
   varying vec2 texcoord;
   void main() {
-    vec3 p = position;
-    world = p;
-    vec3 v = camera * (p-vec3(${centre.join(',')}));
+    world = position;
+    vec3 v = camera * (position-vec3(${centre.join(',')}));
     gl_Position = vec4(v.xy*scale, -v.z/96., 1.);
-    float light = .76 + .28*max(dot(normal,normalize(vec3(-.56,.83,.68))),0.);
-    surfaceNormal=normal;
-    tint = color*(uv.y < -1.5 ? mix(.88,light,.18) : light);
+    surfaceNormal = normal;
+    tint = color;
     texcoord = uv;
   }`
-const fragmentSource = `
-  precision mediump float;
-  uniform sampler2D atlas;
-  uniform sampler2D sky;
-  uniform sampler2D editor;
-  uniform mediump mat3 camera;
-  uniform float night;
-  uniform vec2 ballCenter;
-  uniform float lampPower;
-  uniform float screenPower;
-  varying vec3 world;
-  varying vec3 tint;
-  varying vec3 surfaceNormal;
-  varying vec2 texcoord;
-  void main() {
-    bool outside = texcoord.x > .52 && texcoord.y >= 0. && texcoord.y < .32;
-    bool screen = texcoord.x >= 0. && texcoord.x < .51 && texcoord.y < .22;
-    vec3 base = texcoord.x < 0. ? tint : texture2D(atlas,texcoord).rgb;
-    if(texcoord.x>.71 && texcoord.y>.86)base*=.67+.40*max(dot(surfaceNormal,normalize(vec3(-.56,.83,.68))),0.);
-    if(outside) {
-      vec2 uv=(texcoord*2048.-vec2(1080.,0.))/vec2(940.,640.);
-      gl_FragColor=texture2D(sky,uv);
-      return;
-    }
-    if(screen) {
-      base=texture2D(editor,texcoord*vec2(2.,4.)).rgb;
-      // A matte panel catches a broad wash from the window even in standby.
-      float u=texcoord.x*2., v=texcoord.y*(2048./440.);
-      float wash=clamp(.68-u+.24*(1.-v)+.35*camera[0].z,0.,1.);
-      float glass=.016+(.014+.059*(1.-night))*wash*wash;
-      vec3 emission=base*(.95-.10*(1.-camera[2].z)) * screenPower;
-      gl_FragColor=vec4(emission+glass*vec3(.83,.92,1.),1.);
-      return;
-    }
-    vec3 windowOffset=(world-vec3(-2.84,2.12,-.08))*vec3(.40,.59,.58);
-    float indirect=1./(1.+dot(windowOffset,windowOffset));
-    vec3 n=surfaceNormal/max(length(surfaceNormal),.001);
-    vec3 daylight=base*(vec3(.74,.78,.82)+indirect*vec3(.22,.24,.21));
-    float wall = 1.-smoothstep(.05,.25,abs(world.z+2.21));
-    vec2 shadow=(world.xy-vec2(.14,1.92))/vec2(1.65,.82);
-    daylight *= 1.-.24*wall*exp(-dot(shadow,shadow));
 
-    // Warm task light falls onto the desk; the monitor casts a wide, cool fill.
+const fragmentSource = `
+  precision highp float;
+  uniform sampler2D atlas, sky, editor;
+  uniform sampler2D viewMap, sunMap, lampMap;
+  uniform mat4 sunMapMatrix, lampMapMatrix;
+  uniform mat3 camera;
+  uniform vec2 scale, ballCenter;
+  uniform float night, lampPower, screenPower;
+  varying vec3 world, tint, surfaceNormal;
+  varying vec2 texcoord;
+
+  float depthAt(sampler2D map, vec2 uv) {
+    return dot(texture2D(map, uv).rg, vec2(1.,1./255.));
+  }
+  float noise(vec2 p) {
+    return fract(52.982 * fract(dot(p,vec2(.06711056,.00583715))));
+  }
+  // Rotate the disk per pixel to avoid stripes in the penumbra.
+  const mat2 turn = mat2(-.73737,.67549,-.67549,-.73737);
+  float visibility(sampler2D map, vec4 clip, vec2 disk, float radius, float bias) {
+    vec3 p = clip.xyz / clip.w * .5 + .5;
+    if (clip.w <= 0. || max(abs(p.x-.5),abs(p.y-.5)) >= .5 || p.z > 1.) return 0.;
+    float light = 0.;
+    for (int i = 0; i < 12; i++) {
+      float r = sqrt((float(i)+.5)/12.);
+      float d = depthAt(map,p.xy+disk*(r*radius));
+      light += step(p.z - bias*(.25+r),d);
+      disk = turn*disk;
+    }
+    return light / 12.;
+  }
+  // Orthographic projection lets us measure the separation of two samples
+  // directly in room units. Reject distant surfaces behind silhouettes.
+  float ambientOcclusion(vec3 n, vec2 disk) {
+    vec3 p = camera*(world-vec3(${centre.join(',')}));
+    vec3 normal = camera*n;
+    float shade = 0.;
+    for (int i = 0; i < 18; i++) {
+      float f = (float(i)+.5)/18.;
+      vec2 offset = disk*(.013+.32*f*f);
+      float depth = depthAt(viewMap,.5+.5*scale*(p.xy+offset));
+      vec3 delta = vec3(offset,12.-24.*depth-p.z);
+      float dist = length(delta);
+      float horizon = max(0.,dot(normal,delta)-.004)/dist;
+      shade += horizon*(1.-smoothstep(.02,.54,dist));
+      disk = turn*disk;
+    }
+    return 1.-min(.52,shade*.072);
+  }
+  float falloff(vec3 offset) {
+    return 1./(1.+dot(offset,offset));
+  }
+  float softPatch(vec2 offset) {
+    return exp(-dot(offset,offset));
+  }
+  void main() {
+    vec3 eye = vec3(camera[0].z,camera[1].z,camera[2].z);
+    if (texcoord.x > .52 && texcoord.y >= 0. && texcoord.y < .32) {
+      vec2 uv = (texcoord*2048.-vec2(1080.,0.))/vec2(940.,640.);
+      vec3 outside = texture2D(sky,uv).rgb;
+      float reflection = smoothstep(.37,.98,uv.x+.28*uv.y)*(.08+.075*eye.z);
+      gl_FragColor = vec4(mix(outside,mix(vec3(.94,.98,1.),vec3(.14,.2,.30),night),reflection),1.);
+      return;
+    }
+    if (texcoord.x >= 0. && texcoord.x < .51 && texcoord.y < .22) {
+      vec3 display = texture2D(editor,texcoord*vec2(2.,4.)).rgb;
+      vec2 glass = texcoord*vec2(2.,2048./440.);
+      float wash = clamp(.42-glass.x-.32*glass.y+.59*eye.x,0.,1.);
+      float shine = .014 + mix(.16,.038,night)*wash;
+      gl_FragColor = vec4(display*(.92+.1*eye.z)*screenPower + shine*vec3(.74,.89,1.),1.);
+      return;
+    }
+
+    vec3 base = texcoord.x < 0. ? tint : texture2D(atlas,texcoord).rgb;
+    vec3 n = surfaceNormal/max(length(surfaceNormal),.001);
+    if (dot(n,eye)<0.) n = -n;
+    float grain = noise(gl_FragCoord.xy);
+    float angle = grain*2.40;
+    vec2 disk = vec2(cos(angle),sin(angle));
+    float ao = ambientOcclusion(n,disk);
+    bool plaster = texcoord.y < -1.5;
+    bool floorboard = world.y < .031;
+    float corner = min(max(world.z+2.215,0.),max(world.x+2.975,0.));
+    if (plaster) {
+      float seam = abs(n.x)>.5 ? world.z+2.215 : world.x+2.975;
+      ao *= 1.-.13*exp(-max(0.,seam)*3.)-.18*exp(-world.y*2.);
+      base += (grain-.5)*.013;
+    }
+    if (floorboard) {
+      vec2 contact = (world.xz-vec2(${floorLight.x},${floorLight.z}))*${floorLight.pixels}.;
+      // Leave a gutter for the lower mip levels at grazing angles.
+      vec2 farEdge = vec2(${floorLight.width}.,${floorLight.height}.)-16.;
+      ao *= texture2D(atlas,clamp(contact,vec2(12.),farEdge)/2048.).r;
+      float ball = softPatch((world.xz-ballCenter)/vec2(.138,.135));
+      ao *= 1.-.44*ball-.27*exp(-corner*6.);
+    }
+    if (world.z < -2.205) {
+      float monitor = softPatch((world.xy-vec2(.06,1.98))/vec2(1.54,.87));
+      float shelf = softPatch((world.xy-vec2(1.74,2.5))/vec2(1.01,.19));
+      ao *= 1.-.24*monitor-.28*shelf;
+    }
+    // Sky fill through the opening, warm light returned by the timber floor.
+    vec3 windowRay = vec3(-2.97,2.12,-.08)-world;
+    float windowFill = falloff(windowRay*vec3(.34,.62,.54));
+    float facing = max(0.,dot(n,normalize(windowRay)));
+    float up = .5+.5*n.y;
+    float horizon = smoothstep(-.08,1.2,world.y);
+    vec3 ambient = mix(vec3(.50,.44,.39),vec3(.80,.86,.93),up);
+    ambient *= .84+.16*horizon;
+    ambient += windowFill*(.16+.38*facing)*vec3(.78,.93,1.);
+    ambient += vec3(.13,.115,.094)*smoothstep(-.2,.85,n.z);
+    if (plaster) {
+      ambient += vec3(.10,.087,.071)*exp(-abs(world.y-1.7));
+      ambient *= 1.-.095*smoothstep(2.4,5.4,world.y);
+    }
+    vec3 sun = normalize(vec3(${sunDirection.join(',')}));
+    float incidence = max(0.,dot(n,sun));
+    float radius = .002+.0029*max(0.,world.x+3.);
+    float direct = 0.;
+    if (incidence>.001) {
+      direct = visibility(sunMap,sunMapMatrix*vec4(world,1.),disk,radius,
+        .00065+.36*radius/max(.16,incidence));
+    }
+    float diffuse = direct*sqrt(incidence);
+    vec3 daylight = ambient*ao + diffuse*vec3(.71,.55,.33);
+
     vec3 lamp = world-vec3(${lampLight.join(',')});
-    vec3 direction=vec3(${lampAxis.join(',')});
-    float axial=dot(lamp,direction);
-    vec3 radial=lamp-axial*direction;
-    float spread=.19+.78*max(axial,0.);
-    float beam=exp(-dot(radial,radial)/(spread*spread))*
-      smoothstep(-.13,.0,axial)/(1.+.48*axial*axial);
-    float bounce=1./(1.+2.7*dot(lamp,lamp));
-    vec3 monitor=(world-vec3(${objects.project.x},${objects.project.y},${
-      objects.project.z
-    }))*vec3(.69,.94,.72);
-    float glow=smoothstep(-.025,.35,world.z - ${objects.project.z})/(1.+1.4*dot(monitor,monitor));
-    vec3 moon=(world-vec3(-2.84,2.12,-.08))*vec3(.64,.66,.54);
-    float moonlight=.65/(1.+dot(moon,moon));
-    vec3 lamplight=base*(vec3(.19,.25,.38)+moonlight*vec3(.19,.29,.48)+
-      lampPower*(beam+.60*bounce)*vec3(1.03,.84,.58)+glow*vec3(.32,.43,.50)*screenPower);
-    if(texcoord.y < -1.5) {
-      vec3 fill=vec3(.23,.27,.34)+moonlight*vec3(.23,.30,.39)+
-        lampPower*bounce*vec3(.69,.42,.21)+screenPower*glow*vec3(.12,.16,.20);
-      lamplight=base*fill*(1.-.24*wall*exp(-dot(shadow,shadow)));
+    vec3 axis = vec3(${lampAxis.join(',')});
+    float axial = dot(lamp,axis);
+    vec3 radial = lamp-axial*axis;
+    float spread = .14+.87*max(axial,0.);
+    float beam = exp(-dot(radial,radial)/(spread*spread))*smoothstep(-.06,.12,axial);
+    float bounce = falloff(1.22*lamp);
+    float lampFace = max(0.,dot(n,normalize(-lamp)));
+    float lit = 0.;
+    if (lampPower*beam*lampFace>.002 && axial>.08) {
+      lit = visibility(lampMap,lampMapMatrix*vec4(world,1.),disk,.013,
+        .0004+.0038/(axial*max(.28,lampFace)));
     }
-    bool bulb=length(radial)<${diffuserRadius} && abs(axial)<.002;
-    if(bulb) lamplight=mix(base*.42,vec3(1.,.91,.63),lampPower);
-    if(bulb) daylight=mix(base*.65,vec3(1.,.94,.76),lampPower);
-    vec3 shaded=mix(daylight,lamplight,night);
-    // A broad window reflection gives rounded, dark hardware a satin finish.
-    vec3 halfVector=normalize(vec3(-.65,.78,.48)+vec3(.42,.30,.86));
-    float gloss=pow(max(dot(n,halfVector),0.),22.);
-    float hardware=(1.-smoothstep(.20,.43,max(base.r,max(base.g,base.b))))*
-      smoothstep(1.28,1.41,world.y);
-    // Hair scatters the window light more broadly than the headphone shells.
-    if(texcoord.x < -1.5) {
-      shaded+=vec3(.040,.032,.028)*pow(max(dot(n,halfVector),0.),4.)*mix(1.,.4,night);
-    } else {
-      shaded+=vec3(.14,.16,.16)*gloss*hardware*mix(1.,.42,night);
+    float spot = lampPower*beam*lit*lampFace/(.72+.63*dot(lamp,lamp));
+    vec3 monitor = world-vec3(${objects.project.x},${objects.project.y},${objects.project.z});
+    float glow = screenPower*falloff(monitor*vec3(.83,1.17,.88));
+    float screen = glow*smoothstep(-.06,.24,monitor.z)*(.38+.62*max(0.,dot(n,normalize(-monitor))));
+    vec3 skyLight = vec3(.18,.24,.345)*(.67+.38*up);
+    skyLight += (.43+facing)*windowFill*vec3(.14,.28,.43);
+    vec3 warm = lampPower*bounce*(.68+.34*lampFace)*vec3(1.22,.68,.305);
+    vec3 spill = screen*vec3(.48,.70,.95)+glow*vec3(.04,.10,.18);
+    // A recessed strip washes the wall and the right end of the desk.
+    vec3 led = world-vec3(clamp(world.x,.85,2.56),2.54,-1.92);
+    float strip = smoothstep(-.09,.13,-led.y)*falloff(led*vec3(4.,1.62,2.85));
+    warm += lampPower*strip*vec3(1.38,.80,.29)*(.88+.4*n.y);
+    warm += lampPower*falloff(led*vec3(2.1,2.8,3.))*vec3(.19,.125,.06);
+    vec3 evening = (skyLight+warm+spill)*ao + diffuse*vec3(.11,.20,.32);
+    vec3 light = mix(daylight,evening,night)+spot*mix(.4,1.,night)*vec3(1.35,.94,.48);
+
+    // Broad fabric sheen, smaller reflections on enamel, glazed clay and metal.
+    bool enamel = abs(texcoord.x+3.)<.1;
+    bool cloth = texcoord.x < -3.5;
+    float hair = 1.-step(.1,abs(texcoord.x+2.));
+    float gloss = plaster ? 0. : floorboard ? .32 : 1.;
+    vec3 halfWindow = normalize(normalize(windowRay)+eye);
+    float highlight = pow(max(0.,dot(n,halfWindow)),mix(28.,6.,hair));
+    float rim = pow(1.-clamp(dot(n,eye),0.,1.),3.);
+    float warmGloss = pow(max(0.,dot(n,normalize(eye-normalize(lamp)))),32.);
+    vec3 reflected = vec3(.82,.93,1.)*windowFill*(.15*highlight+.06*rim)*mix(1.,.59,night);
+    reflected += vec3(1.,.78,.42)*(.36*warmGloss+.13*rim)*lampPower*bounce;
+    reflected += vec3(.56,.79,1.)*rim*screen*.25;
+    if (enamel) {
+      // Reflect the rectangular opening in curved surfaces, including the sash.
+      vec3 ray = reflect(-eye,n);
+      vec2 hit = world.yz + ray.yz*(world.x+2.97)/max(.001,-ray.x);
+      vec2 edge = smoothstep(vec2(.7,.95),vec2(1.21,1.58),abs(hit-vec2(2.12,-.08)));
+      float window = (1.-max(edge.x,edge.y))*(.52+.48*smoothstep(0.,.14,abs(hit.y+.08)));
+      reflected += window*vec3(.155,.18,.20)*mix(1.,.32,night);
+      reflected += lampPower*bounce*warmGloss*vec3(.58,.43,.26);
     }
-    if (world.y < .031) {
-      vec2 desk = (world.xz - vec2(.12,-.98)) / vec2(2.3,.88);
-      vec2 chair = (world.xz - vec2(-.68,.77)) / vec2(.59,.52);
-      vec2 ball=(world.xz-ballCenter)/vec2(.19,.17);
-      shaded *= 1.-.38*exp(-dot(ball,ball)*1.7);
-      shaded *= 1. - .23*exp(-dot(desk,desk)) - .30*exp(-dot(chair,chair));
+    if (cloth) {
+      reflected *= .6;
+      reflected += rim*(.034+.12*windowFill)*vec3(.78,.89,1.);
+      base *= 1.+(grain-.5)*.055;
     }
-    gl_FragColor=vec4(shaded,1.);
+    vec3 shaded = base*light + reflected*gloss*ao;
+    if (length(radial)<${diffuserRadius} && abs(axial)<.002)
+      shaded = mix(base*mix(.67,.24,night),vec3(1.,.966,.80),lampPower);
+    vec3 fromLamp = camera*lamp;
+    float halo = softPatch(fromLamp.xy/vec2(.32,.20))*smoothstep(-.03,.07,-fromLamp.z);
+    shaded += halo*night*lampPower*vec3(.16,.09,.027);
+    // Roll the highlights off gently, retaining colour in the sunlit wood.
+    vec3 excess = max(shaded-.83,0.);
+    shaded = min(shaded,vec3(.83)) + .17*(1.-exp(-excess/.17));
+    gl_FragColor = vec4(shaded+(grain-.5)*.006,1.);
   }`
 
 export function gpuRenderer(canvas, vertices, atlas) {
   const gl = canvas.getContext('webgl', { alpha: true, antialias: true })
   if (!gl) return null
-  const program = gl.createProgram()
-  for (const [type, source] of [
-    [gl.VERTEX_SHADER, vertexSource],
-    [gl.FRAGMENT_SHADER, fragmentSource],
-  ]) {
-    const shader = gl.createShader(type)
-    gl.shaderSource(shader, source)
-    gl.compileShader(shader)
-    gl.attachShader(program, shader)
-    gl.deleteShader(shader)
-  }
-  gl.linkProgram(program)
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+  const program = createProgram(gl, vertexSource, fragmentSource)
+  if (!program) return null
+  gl.useProgram(program)
+  const depth = createDepthPass(gl, program, vertices.length / 12)
+  if (!depth) {
+    gl.useProgram(null)
     gl.deleteProgram(program)
     return null
   }
-  gl.useProgram(program)
   const buffer = gl.createBuffer()
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
-  gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW)
+  gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.DYNAMIC_DRAW)
   for (const [name, size, offset] of [
     ['position', 3, 0],
     ['normal', 3, 3],
@@ -207,15 +302,17 @@ export function gpuRenderer(canvas, vertices, atlas) {
     screenScale,
     update(start, data) {
       gl.bufferSubData(gl.ARRAY_BUFFER, start * 4, data)
+      depth.invalidate()
     },
     draw(matrix, sx, sy, night, editor, lampPower, screenPower, floor, seconds) {
+      depth.draw(matrix, sx, sy, lampPower)
       if (editor) {
         gl.activeTexture(gl.TEXTURE2)
         gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, editor)
         gl.generateMipmap(gl.TEXTURE_2D)
         gl.activeTexture(gl.TEXTURE1)
       }
-      if (windowSky.paint(night, seconds, matrix[6] + Math.sin(HOME.yaw)))
+      if (windowSky.paint(night, seconds, matrix[6] + Math.sin(HOME.yaw), matrix[5]))
         gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, windowSky.canvas)
       gl.viewport(0, 0, canvas.width, canvas.height)
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
@@ -228,6 +325,7 @@ export function gpuRenderer(canvas, vertices, atlas) {
       gl.drawArrays(gl.TRIANGLES, 0, vertices.length / 12)
     },
     dispose() {
+      depth.dispose()
       gl.deleteBuffer(buffer)
       gl.deleteTexture(texture)
       gl.deleteTexture(skyTexture)
@@ -242,11 +340,11 @@ export function gpuRenderer(canvas, vertices, atlas) {
 export function softwareRenderer(canvas, vertices, atlas) {
   const ctx = canvas.getContext('2d')
   const pixels = atlas.getContext('2d').getImageData(0, 0, atlas.width, atlas.height).data
-  const sky = createWindowSky()
+  const sky = createWindowSky({ willReadFrequently: true })
   let editorPixels, skyPixels
   return function draw(matrix, sx, sy, night, editor, lampPower, screenPower, floor, seconds) {
     if (editor) editorPixels = editor.getContext('2d').getImageData(0, 0, 1024, 440).data
-    if (sky.paint(night, seconds, matrix[6] + Math.sin(HOME.yaw)))
+    if (sky.paint(night, seconds, matrix[6] + Math.sin(HOME.yaw), matrix[5]))
       skyPixels = sky.canvas
         .getContext('2d')
         .getImageData(0, 0, sky.canvas.width, sky.canvas.height).data
@@ -281,7 +379,13 @@ export function softwareRenderer(canvas, vertices, atlas) {
             0,
             (-0.56 * vertices[i + 3] + 0.83 * vertices[i + 4] + 0.68 * vertices[i + 5]) / 1.21,
           )
-      const surfaceLight = vertices[i + 10] < -1.5 ? 0.88 + (light - 0.88) * 0.18 : light
+      const plaster = vertices[i + 10] < -1.5
+      const surfaceLight = plaster ? 0.96 + (light - 0.88) * 0.28 : light
+      const sunFace = Math.max(0, (
+        sunDirection[0] * vertices[i + 3] +
+        sunDirection[1] * vertices[i + 4] +
+        sunDirection[2] * vertices[i + 5]
+      ) / Math.hypot(...sunDirection))
       const fill = [6, 7, 8].map((k) => vertices[i + k] * surfaceLight * 255)
       const minX = Math.max(0, Math.floor(Math.min(vertexA[0], vertexB[0], vertexC[0]))),
         maxX = Math.min(w - 1, Math.ceil(Math.max(vertexA[0], vertexB[0], vertexC[0])))
@@ -339,9 +443,17 @@ export function softwareRenderer(canvas, vertices, atlas) {
             const indirect =
               1 /
               (1 + (0.4 * (wx + 2.84)) ** 2 + (0.59 * (wy - 2.12)) ** 2 + (0.58 * (wz + 0.08)) ** 2)
-            r = 0.74 + 0.22 * indirect
-            g = 0.78 + 0.24 * indirect
-            b = 0.82 + 0.21 * indirect
+            // Intersect the light ray with the window and the desk without a GPU shadow map.
+            const windowY = wy + (wx + 3) * sunDirection[1]
+            const windowZ = wz + (wx + 3) * sunDirection[2]
+            const edge = Math.min(0.9 - Math.abs(windowY - 2.12), 1.25 - Math.abs(windowZ + 0.08))
+            const toDesk = (1.295 - wy) / sunDirection[1]
+            const blocked = toDesk > 0 && Math.abs(wx - toDesk - 0.12) < 2.37 &&
+              Math.abs(wz + toDesk * sunDirection[2] + 0.98) < 0.87
+            const sunlight = blocked ? 0 : sunFace * smoothstep(-0.05, 0.05, edge)
+            r = 0.81 + 0.23 * indirect + 0.67 * sunlight
+            g = 0.81 + 0.25 * indirect + 0.52 * sunlight
+            b = 0.82 + 0.28 * indirect + 0.32 * sunlight
           }
           if (litSurface && night) {
             const lx = wx - lampLight[0],
@@ -367,7 +479,7 @@ export function softwareRenderer(canvas, vertices, atlas) {
                 (0.64 * (wx + 2.84)) ** 2 +
                 (0.66 * (wy - 2.12)) ** 2 +
                 (0.54 * (wz + 0.08)) ** 2)
-            if (vertices[i + 10] < -1.5) {
+            if (plaster) {
               const bounce = lampPower / (1 + 2.7 * (lx * lx + ly * ly + lz * lz))
               r += (0.23 + 0.23 * moon + 0.69 * bounce + 0.12 * cool - r) * night
               g += (0.27 + 0.3 * moon + 0.42 * bounce + 0.16 * cool - g) * night
@@ -376,6 +488,14 @@ export function softwareRenderer(canvas, vertices, atlas) {
               r += (0.19 + 0.19 * moon + 1.03 * warm + 0.32 * cool - r) * night
               g += (0.25 + 0.29 * moon + 0.84 * warm + 0.43 * cool - g) * night
               b += (0.38 + 0.48 * moon + 0.58 * warm + 0.5 * cool - b) * night
+            }
+            if (lampPower && wy < 2.55 && wz < -0.2) {
+              const strip = night * smoothstep(0, 0.13, 2.55 - wy) /
+                (1 + (4 * (wx - clamp(wx, 0.85, 2.56))) ** 2 +
+                  (1.62 * (wy - 2.54)) ** 2 + (2.85 * (wz + 1.92)) ** 2)
+              r += 1.08 * strip
+              g += 0.64 * strip
+              b += 0.25 * strip
             }
           }
           // The diffuser itself changes brightness even in daylight.
@@ -407,10 +527,19 @@ export function softwareRenderer(canvas, vertices, atlas) {
             g *= light
             b *= light
           }
+          if (plaster) {
+            const seam = Math.abs(vertices[i + 3]) > 0.5 ? wz + 2.215 : wx + 2.975
+            const shade = 1 - 0.22 * Math.exp(-3 * Math.max(seam, 0)) - 0.17 * Math.exp(-wy * 2)
+            r *= shade
+            g *= shade
+            b *= shade
+          }
           if (wy < 0.031) {
-            const desk = ((wx - 0.12) / 2.3) ** 2 + ((wz + 0.98) / 0.88) ** 2
-            const chair = ((wx + 0.68) / 0.59) ** 2 + ((wz - 0.77) / 0.52) ** 2
-            const shade = 1 - 0.23 * Math.exp(-desk) - 0.3 * Math.exp(-chair)
+            const tx = Math.floor((wx - floorLight.x) * floorLight.pixels)
+            const ty = Math.floor((wz - floorLight.z) * floorLight.pixels)
+            const shade = tx >= 0 && tx < floorLight.width && ty >= 0 && ty < floorLight.height
+              ? pixels[(ty * atlas.width + tx) * 4] / 255
+              : 1
             const ball = ((wx - floor.ball.x) / 0.19) ** 2 + ((wz - floor.ball.z) / 0.17) ** 2
             const contact = shade * (1 - 0.38 * Math.exp(-1.7 * ball))
             r *= contact

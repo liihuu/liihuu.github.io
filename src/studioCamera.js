@@ -1,5 +1,5 @@
-export const HOME = { yaw: 0.48, pitch: 0.28 }
-export const centre = [0.05, 1.85, -0.46]
+export const HOME = { yaw: 0.48, pitch: 0.32 }
+export const centre = [-0.14, 1.85, -0.46]
 export const clamp = (v, min, max) => Math.min(max, Math.max(min, v))
 export function smoothstep(lo, hi, value) {
   const t = clamp((value - lo) / (hi - lo), 0, 1)

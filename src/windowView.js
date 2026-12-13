@@ -1,3 +1,5 @@
+import { HOME, clamp } from './studioCamera.js'
+
 // The exterior is wider than the opening so each plane can shift on orbit.
 const width = 940,
   height = 640,
@@ -12,15 +14,15 @@ function surface(padded = false) {
 function cloudLayer() {
   const canvas = document.createElement('canvas')
   canvas.width = width
-  canvas.height = 185
+  canvas.height = 220
   const ctx = canvas.getContext('2d')
   const pixels = ctx.createImageData(width, canvas.height)
   // Each ellipse describes a bank of vapour in the cloud's local coordinates.
   const clouds = [
     {
-      x: 95,
-      y: 67,
-      opacity: 0.9,
+      x: 139,
+      y: 82,
+      opacity: 0.88,
       banks: [
         [-39, 2, 30, 9],
         [-18, -5, 29, 17],
@@ -30,9 +32,9 @@ function cloudLayer() {
       ],
     },
     {
-      x: 289,
-      y: 133,
-      opacity: 0.58,
+      x: 260,
+      y: 109,
+      opacity: 0.53,
       banks: [
         [-25, 1, 28, 5],
         [-4, -3, 25, 10],
@@ -41,9 +43,9 @@ function cloudLayer() {
       ],
     },
     {
-      x: 490,
-      y: 83,
-      opacity: 0.96,
+      x: 604,
+      y: 124,
+      opacity: 0.94,
       banks: [
         [-56, 4, 34, 9],
         [-29, -6, 35, 21],
@@ -54,9 +56,9 @@ function cloudLayer() {
       ],
     },
     {
-      x: 695,
-      y: 37,
-      opacity: 0.62,
+      x: 479,
+      y: 145,
+      opacity: 0.5,
       banks: [
         [-21, 2, 20, 5],
         [-6, -2, 15, 10],
@@ -65,9 +67,9 @@ function cloudLayer() {
       ],
     },
     {
-      x: 823,
-      y: 143,
-      opacity: 0.75,
+      x: 781,
+      y: 52,
+      opacity: 0.46,
       banks: [
         [-41, 1, 28, 6],
         [-17, -4, 30, 13],
@@ -78,9 +80,10 @@ function cloudLayer() {
     },
   ]
   for (const { x, y, opacity, banks } of clouds) {
+    const stretch = opacity > 0.8 ? 1.55 : 1.9
     for (let row = Math.max(0, y - 55); row < Math.min(canvas.height, y + 26); row++) {
-      for (let col = x - 105; col < x + 105; col++) {
-        const dx = col - x,
+      for (let col = Math.max(0, x - 150); col < Math.min(width, x + 150); col++) {
+        const dx = (col - x) / stretch,
           dy = row - y
         // Warp the outline at two scales to break up the smooth elliptical edges.
         const u = dx + 2.8 * Math.sin(row * 0.32 + col * 0.09)
@@ -95,14 +98,16 @@ function cloudLayer() {
           density += depth
           light = Math.max(light, depth * (0.66 - 0.25 * nx - 0.58 * ny))
         }
-        if (!density || col < 0 || col >= width) continue
-        const edge = Math.min(1, density * 1.8)
+        if (!density) continue
+        const edge = Math.min(1, density * 1.35)
         const sun = Math.min(1, light * 1.35)
         const i = (row * width + col) * 4
-        pixels.data[i] = 203 + 52 * sun
-        pixels.data[i + 1] = 217 + 35 * sun
-        pixels.data[i + 2] = 221 + 22 * sun
-        pixels.data[i + 3] = 255 * opacity * edge * edge * (3 - 2 * edge)
+        const alpha = 255 * opacity * edge * edge * (3 - 2 * edge)
+        if (pixels.data[i + 3] > alpha) continue
+        pixels.data[i] = 197 + 58 * sun
+        pixels.data[i + 1] = 218 + 36 * sun
+        pixels.data[i + 2] = 231 + 17 * sun
+        pixels.data[i + 3] = alpha
       }
     }
   }
@@ -119,7 +124,7 @@ function starField() {
   return Array.from({ length: 70 }, () => ({
     x: random() * (width + 2 * margin) - margin,
     y: 5 + random() * 235,
-    radius: 0.7 + random() ** 2 * 1.65,
+    radius: 0.6 + random() ** 3 * 1.4,
     phase: random() * Math.PI * 2,
     speed: 1 + random() * 1.6,
   }))
@@ -129,8 +134,27 @@ function glow(ctx, x, y, radius, center) {
   const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius)
   gradient.addColorStop(0, center)
   gradient.addColorStop(1, 'rgba(0,0,0,0)')
+  ctx.save()
+  ctx.globalCompositeOperation = 'screen'
   ctx.fillStyle = gradient
   ctx.fillRect(x - radius, y - radius, 2 * radius, 2 * radius)
+  ctx.restore()
+}
+
+function moonLayer() {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 200
+  const ctx = canvas.getContext('2d')
+  glow(ctx, 100, 100, 100, 'rgba(163,212,255,.16)')
+  glow(ctx, 100, 100, 41, 'rgba(217,238,255,.28)')
+  const light = ctx.createLinearGradient(0, 84, 0, 116)
+  light.addColorStop(0, '#fffbe0')
+  light.addColorStop(1, '#deedf6')
+  ctx.fillStyle = light
+  ctx.beginPath()
+  ctx.arc(100, 100, 16, 0, Math.PI * 2)
+  ctx.fill()
+  return canvas
 }
 
 function district(night) {
@@ -151,6 +175,12 @@ function district(night) {
     ctx.fillStyle = fill
     ctx.fillRect(x, y, w, h)
   }
+  function vertical(ctx, y, h, top, bottom) {
+    const gradient = ctx.createLinearGradient(0, y, 0, y + h)
+    gradient.addColorStop(0, top)
+    gradient.addColorStop(1, bottom)
+    return gradient
+  }
   function polygon(ctx, points, fill) {
     ctx.fillStyle = fill
     ctx.beginPath()
@@ -158,24 +188,48 @@ function district(night) {
     ctx.closePath()
     ctx.fill()
   }
-  function canopy(ctx, x, y, r) {
-    for (let i = 0; i < 125; i++) {
+  // Reuse a few full-resolution crowns across the street and foreground layers.
+  function crown() {
+    const canvas = document.createElement('canvas')
+    canvas.width = 300
+    canvas.height = 240
+    const ctx = canvas.getContext('2d')
+    const r = 100
+    ctx.translate(150, 120)
+    for (let i = 0; i < 85; i++) {
       const angle = random() * Math.PI * 2,
         distance = Math.sqrt(random()) * r
       const dx = Math.cos(angle) * distance,
         dy = Math.sin(angle) * distance * 0.74
-      const tone = 46 - (dx + dy) * 0.25 + random() * 7
-      ctx.fillStyle = night ? 'hsl(184 19% ' + tone * 0.36 + '%)' : 'hsl(108 21% ' + tone + '%)'
+      const light = Math.max(0, 0.44 - (dx * 0.35 + dy * 0.6) / r + random() * 0.24)
+      const radius = r * (0.12 + random() * 0.17)
+      ctx.fillStyle = night
+        ? `hsl(192 32% ${9 + 11 * light}%)`
+        : `hsl(${157 - 65 * light} 31% ${22 + 35 * light}%)`
       ctx.beginPath()
-      ctx.arc(x + dx, y + dy, 2 + r * (0.09 + random() * 0.1), 0, 2 * Math.PI)
+      for (let j = 0; j < 6; j++) {
+        const px = dx + (random() - 0.5) * 1.4 * radius
+        const py = dy + (random() - 0.5) * radius
+        const leaf = radius * (0.25 + 0.37 * random())
+        ctx.moveTo(px + leaf, py)
+        ctx.arc(px, py, leaf, 0, 2 * Math.PI)
+      }
       ctx.fill()
     }
+    return canvas
+  }
+  const crowns = Array.from({ length: 4 }, crown)
+  function canopy(ctx, x, y, r) {
+    const image = crowns[Math.floor(random() * crowns.length)]
+    ctx.drawImage(image, x - 1.5 * r, y - 1.2 * r, 3 * r, 2.4 * r)
   }
   function building(ctx, x, y, w, floors, columns, brick) {
     const side = w * 0.16,
       floor = 34,
       h = floors * floor + 14
-    const wall = brick ? color('#c88e74', '#504451') : color('#e6dbbe', '#515e70')
+    const wall = brick
+      ? vertical(ctx, y, h, color('#edb194', '#534458'), color('#a37161', '#292939'))
+      : vertical(ctx, y, h, color('#fff1d5', '#4d6083'), color('#b6aaa0', '#29354c'))
     rect(ctx, x, y, w, h, wall)
     polygon(
       ctx,
@@ -185,7 +239,7 @@ function district(night) {
         [x + w + side, y + h - 12],
         [x + w, y + h],
       ],
-      color('#a49787', '#444e61'),
+      vertical(ctx, y, h, color('#a69c97', '#2c3957'), color('#656a73', '#1d2538')),
     )
     polygon(
       ctx,
@@ -195,24 +249,43 @@ function district(night) {
         [x + w + side + 3, y - 13],
         [x + w + 2, y],
       ],
-      color('#f2e7ce', '#424d61'),
+      color('#faedd6', '#59677d'),
     )
-    rect(ctx, x - 3, y, w + 6, 4, color('#f3e9d2', '#536074'))
+    rect(ctx, x - 3, y, w + 6, 4, color('#ffefd6', '#69778f'))
+    rect(ctx, x, y + 4, w, 5, vertical(ctx, y + 4, 5, '#27273750', '#27273700'))
+    const roof = x + w * (0.22 + random() * 0.49)
+    const rooftopHeight = 7 + random() * 10
+    rect(ctx, roof, y - 6 - rooftopHeight, w * 0.23, rooftopHeight, color('#d4c7b6', '#3c4862'))
+    rect(ctx, roof, y - 8 - rooftopHeight, w * 0.23, 2, color('#ffedd4', '#647393'))
+    rect(ctx, roof + w * 0.17, y - 6 - rooftopHeight, w * 0.06, rooftopHeight, '#26324648')
     const bay = (w - 12) / columns
     for (let row = 0; row < floors; row++) {
       const top = y + 10 + row * floor
+      const reflection = vertical(
+        ctx,
+        top,
+        19,
+        color('#536479', '#15233a'),
+        color('#91adb6', '#314359'),
+      )
+      rect(ctx, x + w + side * 0.28, top - 5, side * 0.3, 15, color('#585d68', '#1d2637'))
       for (let col = 0; col < columns; col++) {
         const left = x + 7 + bay * col,
           glass = bay - 6
         const occupied = random(),
           curtain = random()
-        let pane = color('#526a70', '#26354b')
+        let pane = reflection
         if (night && occupied > 0.68) {
-          pane = ctx.createLinearGradient(0, top, 0, top + 19)
-          pane.addColorStop(0, curtain > 0.65 ? '#ffe1ac' : '#dbc2a3')
-          pane.addColorStop(1, curtain > 0.65 ? '#c79766' : '#998e89')
+          glow(ctx, left + glass / 2, top + 9, glass, 'rgba(255,178,95,.22)')
+          pane =
+            curtain > 0.45
+              ? vertical(ctx, top, 19, '#fff4cb', '#e49457')
+              : vertical(ctx, top, 19, '#f4d3ab', '#9e7865')
         }
         rect(ctx, left, top, glass, 19, pane)
+        if (occupied < 0.4) rect(ctx, left, top, glass, 19, '#17213742')
+        rect(ctx, left, top, glass, 2, '#1a1b2845')
+        rect(ctx, left - 1, top + 19, glass + 2, 1.5, color('#fff2dc', '#707588'))
         rect(ctx, left + glass * 0.5, top, 1.4, 19, wall)
         if (curtain > 0.48)
           rect(
@@ -224,11 +297,12 @@ function district(night) {
             color('#adbbb7', occupied > 0.68 ? '#caa77d' : '#485565'),
           )
         if (col % 3 === 1) {
+          rect(ctx, left, top + 23, glass + 3, 6, '#23304438')
           rect(ctx, left - 2, top + 13, glass + 4, 7, color('#8c9e99', '#546070'))
           rect(ctx, left - 3, top + 20, glass + 6, 3, color('#efe1cb', '#88909b'))
         }
       }
-      rect(ctx, x, top + 25, w, 2, color('#d3bc9e', '#566170'))
+      rect(ctx, x, top + 25, w, 1.5, '#19233829')
     }
   }
   const lampSpacing = 201,
@@ -253,7 +327,7 @@ function district(night) {
       ],
       pole,
     )
-    if (night) glow(ctx, 22, -60, 19, 'rgba(255,209,134,.42)')
+    if (night) glow(ctx, 22, -60, 30, 'rgba(255,190,108,.66)')
     rect(ctx, 16, -62, 12, 3, color('#d9dcd2', '#ffdd9e'))
     ctx.restore()
   }
@@ -262,45 +336,84 @@ function district(night) {
     ctx.translate(x, y)
     ctx.scale(1, 0.3)
     const pool = ctx.createRadialGradient(0, 0, 0, 0, 0, radius)
-    pool.addColorStop(0, 'rgba(255,212,141,.30)')
+    pool.addColorStop(0, 'rgba(255,196,123,.42)')
     pool.addColorStop(1, 'rgba(255,212,141,0)')
     rect(ctx, -radius, -radius, radius * 2, radius * 2, pool)
     ctx.restore()
   }
   const sky = plane((ctx) => {
-    const gradient = ctx.createLinearGradient(0, 0, 0, 420)
-    gradient.addColorStop(0, color('#83b5ca', '#101c37'))
-    gradient.addColorStop(0.7, color('#d7e3dc', '#41516f'))
-    gradient.addColorStop(1, color('#f4dfbf', '#887883'))
+    const gradient = ctx.createLinearGradient(0, 0, 0, 330)
+    gradient.addColorStop(0, color('#63addc', '#091633'))
+    gradient.addColorStop(0.53, color('#b4d8e7', '#304d80'))
+    gradient.addColorStop(0.83, color('#f0e4d0', '#856a83'))
+    gradient.addColorStop(1, color('#ffdfb9', '#bd866f'))
     rect(ctx, -margin, 0, width + margin * 2, height, gradient)
+    if (!night) glow(ctx, 95, 132, 470, 'rgba(255,247,213,.54)')
   })
   const skyline = plane((ctx) => {
-    for (let x = -80; x < 1020; ) {
-      const w = 18 + random() * 48,
-        h = 25 + random() * 105,
-        y = 343 - h
-      rect(ctx, x, y, w, h, color('#acbbbd', '#505e72'))
-      rect(ctx, x + w * 0.72, y, w * 0.28, h, color('#9cadb0', '#45566c'))
-      for (let j = 7; j < h; j += 9)
-        rect(ctx, x + 4, y + j, w * 0.62, 2, color('#c6ceca', '#697589'))
-      x += w - 4
+    for (let x = -80; x < width + margin; ) {
+      const w = 17 + random() * 45
+      const h = 60 + random() * 99
+      rect(ctx, x, 320 - h, w, h, color('#a6bcc8', '#47547a'))
+      rect(ctx, x + w * 0.2, 312 - h, w * 0.6, 8, color('#a6bcc8', '#47547a'))
+      x += w - 3
     }
+    for (let x = -80; x < width + margin; ) {
+      const w = 32 + random() * 54
+      const h = 86 + random() * 131
+      const y = 343 - h
+      const glass = random() > 0.48
+      const face = glass ? color('#89aabf', '#26375a') : color('#c0ced1', '#334268')
+      rect(ctx, x + 6, y - 7, w * 0.64, 7, face)
+      if (h > 171) rect(ctx, x + 12, y - 25, 1.5, 21, face)
+      rect(ctx, x, y, w, h, face)
+      rect(ctx, x + w * 0.72, y, w * 0.28, h, color('#7896ab', '#233353'))
+      rect(ctx, x, y, 3, h, color('#e2e2d8', '#697c99'))
+      for (let j = 6; j < h; j += 7) {
+        rect(ctx, x + 3, y + j, w * 0.67, 2, glass ? '#d7e5ec44' : '#33456a4d')
+        const lit = random()
+        if (night && lit > 0.36)
+          rect(ctx, x + 4 + (lit - 0.36) * w * 0.75, y + j, w * 0.14, 2, '#ffd59ca8')
+      }
+      x += w + 3 + random() * 20
+    }
+    const haze = vertical(ctx, 113, 205, '#ffffff00', color('#ffe5c99c', '#c690944d'))
+    rect(ctx, -margin, 113, width + 2 * margin, 219, haze)
   })
   const blocks = plane((ctx) => {
-    rect(ctx, -margin, 333, 1080, 307, color('#a1ad9a', '#475861'))
+    rect(ctx, -margin, 333, 1080, 307, color('#84968d', '#30404b'))
     for (let x = -64; x < 1010; ) {
       const floors = 2 + Math.floor(random() * 3),
         w = 74 + random() * 60
       building(ctx, x, 357 - floors * 31, w, floors, 4, false)
       x += w + 8 + random() * 24
     }
+    ctx.globalCompositeOperation = 'source-atop'
+    rect(ctx, -margin, 0, 1068, 415, color('#cbe2ec80', '#34406975'))
+    ctx.globalCompositeOperation = 'source-over'
     for (let x = -61; x < 1020; x += 40) canopy(ctx, x, 357 + random() * 10, 24)
     building(ctx, -78, 200, 236, 6, 7, true)
     building(ctx, 202, 300, 158, 3, 5, false)
     building(ctx, 419, 273, 175, 4, 5, true)
     building(ctx, 722, 217, 254, 6, 7, false)
-    rect(ctx, -margin, 414, 1068, 27, color('#c6c4b1', '#545c6a'))
-    rect(ctx, -margin, 439, 1068, 89, color('#737f83', '#293544'))
+    const sidewalk = vertical(
+      ctx,
+      414,
+      25,
+      color('#99958c', '#353d55'),
+      color('#ded8c5', '#5c6271'),
+    )
+    rect(ctx, -margin, 414, 1068, 26, sidewalk)
+    const asphalt = vertical(
+      ctx,
+      439,
+      89,
+      color('#84878b', '#26354c'),
+      color('#535e69', '#121e30'),
+    )
+    rect(ctx, -margin, 439, 1068, 89, asphalt)
+    rect(ctx, -margin, 439, 1068, 12, vertical(ctx, 439, 12, '#16243755', '#16243700'))
+    rect(ctx, -margin, 518, 1068, 10, vertical(ctx, 518, 10, '#16243700', '#16243745'))
     for (let x = -60; x < 1010; x += 54) {
       if (x + 24 < 420 || x > 512) rect(ctx, x, 481, 24, 2, color('#e4d9ab', '#968b70'))
     }
@@ -317,17 +430,30 @@ function district(night) {
         color('#e4e3d5', '#909699'),
       )
     }
-    rect(ctx, -margin, 528, 1068, 112, color('#c3bda5', '#495263'))
+    rect(ctx, -margin, 528, 1068, 112, color('#c9bba2', '#3a445b'))
+    for (const y of [415, 528]) {
+      for (let x = -74; x < width + margin; x += 44)
+        rect(ctx, x, y, 1, y === 415 ? 22 : 112, '#39415025')
+    }
+    for (const x of [87, 183, 314, 401, 588, 654, 719, 877, 986]) {
+      const r = 24 + random() * 19
+      ctx.fillStyle = '#121c3542'
+      ctx.beginPath()
+      ctx.ellipse(x + 20, 426, r * 1.04, 6, 0, 0, Math.PI * 2)
+      ctx.fill()
+      rect(ctx, x - 2, 380, 5, 46, color('#64574e', '#1a2232'))
+      canopy(ctx, x, 387 - r * 0.4, r)
+    }
     for (const y of [436, 528]) {
       rect(ctx, -margin, y, 1068, 3, color('#e1daca', '#8b9092'))
       for (let x = -60; x < 1010; x += 32) rect(ctx, x, y, 1, 3, color('#969a93', '#565f68'))
     }
     for (let x = farStart; x < width + margin; x += lampSpacing) {
       streetLamp(ctx, x, 435, 1, 1)
-      if (night) lampPool(ctx, x + 22, 457, 49)
+      if (night) lampPool(ctx, x + 22, 452, 66)
     }
     if (night) {
-      for (let x = nearStart; x < width + margin; x += lampSpacing) lampPool(ctx, x - 25, 508, 56)
+      for (let x = nearStart; x < width + margin; x += lampSpacing) lampPool(ctx, x - 25, 517, 76)
     }
   })
   const curbLamps = plane((ctx) => {
@@ -335,32 +461,34 @@ function district(night) {
   })
   const near = plane((ctx) => {
     for (const [x, y, r] of [
-      [-22, 541, 69],
-      [115, 582, 47],
-      [351, 626, 56],
-      [696, 588, 47],
-      [922, 518, 77],
+      [-14, 509, 105],
+      [115, 583, 72],
+      [317, 628, 91],
+      [615, 627, 93],
+      [766, 570, 64],
+      [955, 498, 113],
     ]) {
       rect(ctx, x - 3, y, 7, 106, color('#736850', '#454853'))
       canopy(ctx, x, y, r)
     }
-    building(ctx, -83, 576, 275, 4, 7, false)
-    building(ctx, 748, 559, 256, 4, 7, true)
+    building(ctx, -83, 589, 275, 4, 7, false)
+    building(ctx, 748, 589, 256, 4, 7, true)
   })
   return { sky, skyline, blocks, curbLamps, near }
 }
 
-export function createWindowSky() {
+export function createWindowSky(contextOptions) {
   const canvas = surface(),
-    g = canvas.getContext('2d')
+    g = canvas.getContext('2d', contextOptions)
   const day = district(false),
     night = district(true)
   const clouds = cloudLayer(),
-    stars = starField()
+    stars = starField(),
+    moon = moonLayer()
   const dusk = surface(),
     duskContext = dusk.getContext('2d')
   let previous = ''
-  function draw(ctx, scene, dark, time, view) {
+  function draw(ctx, scene, dark, time, view, sinPitch) {
     ctx.drawImage(scene.sky, -margin + view * 5, 0)
     if (dark) {
       ctx.fillStyle = '#fff4d8'
@@ -372,6 +500,14 @@ export function createWindowSky() {
         ctx.arc(star.x + view * 5, star.y, star.radius, 0, Math.PI * 2)
         ctx.fill()
       }
+      ctx.restore()
+      // Invert the foreshortening and shear of the 2.76 x 2.08 window plane.
+      const sinYaw = clamp(Math.sin(HOME.yaw) - view, 0.1, 1)
+      const stretch = (2.08 * width * Math.sqrt(1 - sinPitch ** 2)) / (2.76 * height * sinYaw)
+      const shear = (Math.sqrt(1 - sinYaw ** 2) * sinPitch) / sinYaw
+      ctx.save()
+      ctx.transform(stretch, shear, 0, 1, 607 + view * 5, 97)
+      ctx.drawImage(moon, -100, -100)
       ctx.restore()
     } else {
       const offset = (((time * 11 + view * 5) % width) + width) % width
@@ -398,6 +534,11 @@ export function createWindowSky() {
       ctx.arc(x + wheel, y + 15, 3, 0, Math.PI * 2)
       ctx.fill()
     }
+    if (dark) {
+      glow(ctx, x + 58, y + 12, 13, 'rgba(255,231,166,.6)')
+      ctx.fillStyle = '#ffebb2'
+      ctx.fillRect(x + 55, y + 11, 3, 2)
+    }
     // Equal speeds in this lane keep the gaps between the cars stable.
     for (const [offset, body] of [
       [210, '#ab6859'],
@@ -418,6 +559,11 @@ export function createWindowSky() {
       ctx.lineTo(front + 39, top + 14)
       ctx.lineTo(front, top + 14)
       ctx.fill()
+      if (dark) {
+        ctx.fillStyle = 'rgba(13,32,61,.45)'
+        ctx.fill()
+        glow(ctx, front, top + 10, 12, 'rgba(255,229,172,.68)')
+      }
       ctx.fillStyle = dark ? '#435263' : '#b1c4c8'
       ctx.fillRect(front + 14, top + 2, 7, 4)
       ctx.fillRect(front + 23, top + 2, 6, 4)
@@ -437,16 +583,16 @@ export function createWindowSky() {
   }
   return {
     canvas,
-    paint(phase, seconds = 0, orbit = 0) {
+    paint(phase, seconds = 0, orbit = 0, sinPitch = Math.sin(HOME.pitch)) {
       const tick = Math.floor(seconds * 18),
-        view = Math.round(Math.max(-1, Math.min(1, orbit)) * 100) / 100
-      const key = [phase, tick, view].join('/')
+        view = Math.round(clamp(orbit, -1, 1) * 1000) / 1000
+      const key = [phase, tick, view, sinPitch].join('/')
       if (previous === key) return false
       previous = key
-      if (phase < 1) draw(g, day, false, tick / 18, view)
-      if (phase === 1) draw(g, night, true, tick / 18, view)
+      if (phase < 1) draw(g, day, false, tick / 18, view, sinPitch)
+      if (phase === 1) draw(g, night, true, tick / 18, view, sinPitch)
       else if (phase > 0) {
-        draw(duskContext, night, true, tick / 18, view)
+        draw(duskContext, night, true, tick / 18, view, sinPitch)
         g.globalAlpha = phase
         g.drawImage(dusk, 0, 0)
         g.globalAlpha = 1
