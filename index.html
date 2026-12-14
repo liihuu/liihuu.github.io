@@ -16,6 +16,7 @@
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
     <meta name="theme-color" content="#020208" />
     <link rel="canonical" href="https://liihuu.me/" />
+    <link id="loading-art" rel="preload" as="image" href="/assets/loading-developer-vNBdXB_w.webp" />
     <link rel="preload" as="image" href="/avatar.jpg" />
     <link rel="icon" type="image/jpeg" href="/avatar.jpg" />
     <link rel="apple-touch-icon" href="/avatar.jpg" />
@@ -119,19 +120,42 @@
         document.documentElement.dataset.theme = theme
       })()
     </script>
-    <script type="module" crossorigin src="/assets/index-Bwm7CvgG.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-B8jq1Hej.css">
+    <script type="module" crossorigin src="/assets/index-DYA4bIht.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-hLmWmo7Z.css">
   </head>
   <body>
     <div id="page-loading">
-      <div class="loading-monitor" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-      <label role="status" for="loading-progress">正在加载工作室…</label>
+      <div class="loading-developer" aria-hidden="true">
+        <div class="developer-head">
+          <div class="developer-eyes"></div>
+          <div class="developer-smile"></div>
+          <div class="developer-grin"></div>
+        </div>
+        <div class="resting-arm"></div>
+        <div class="typing-arm"></div>
+        <div class="waving-arm"></div>
+        <div class="developer-notes"></div>
+        <div class="coffee-steam"></div>
+      </div>
+      <label role="status" for="loading-progress">等我敲完这行代码…</label>
       <progress id="loading-progress"></progress>
       <button type="button" hidden onclick="location.reload()">重新加载</button>
     </div>
     <script>
       ;(() => {
-        const sizes = {"/avatar.jpg":42124,"/assets/index-Bwm7CvgG.js":279594,"/assets/index-B8jq1Hej.css":13641}
+        const loading = document.getElementById('page-loading')
+        const art = new Image()
+        art.src = document.getElementById('loading-art').href
+        art.decode().then(
+          () => {
+            loading.dataset.playing = 'true'
+          },
+          () => {
+            loading.querySelector('.loading-developer').hidden = true
+          },
+        )
+
+        const sizes = {"/avatar.jpg":42124,"/assets/index-DYA4bIht.js":400367,"/assets/index-hLmWmo7Z.css":16682}
         const pending = new Map(
           Object.entries(
             sizes ?? {
@@ -147,7 +171,7 @@
         bar.max = [...pending.values()].reduce((total, size) => total + size, 0)
         bar.value = 0
         const observer = new PerformanceObserver((list) => {
-          if (!bar.isConnected || bar.parentElement.dataset.failed) {
+          if (!bar.isConnected || loading.dataset.failed || loading.dataset.ready) {
             observer.disconnect()
             return
           }
@@ -158,7 +182,6 @@
             pending.delete(url.pathname)
           }
           if (!pending.size) {
-            bar.labels[0].textContent = '正在布置工作室…'
             bar.removeAttribute('value')
             observer.disconnect()
           }
