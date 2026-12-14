@@ -1,7 +1,7 @@
 import { diffuserRadius, lampAxis, lampLight } from './taskLamp'
 import { globeCenter, objects, shelfTop } from './studioObjects'
 import { createWindowSky } from './windowView'
-import { HOME, centre, clamp, smoothstep } from './studioCamera'
+import { HOME, clamp, smoothstep } from './studioCamera'
 import { createDepthPass, createProgram, sunDirection } from './studioDepth'
 import { floorLight } from './studioTextures'
 
@@ -9,12 +9,13 @@ const vertexSource = `
   attribute vec3 position, normal, color;
   attribute vec2 uv;
   uniform highp mat3 camera;
+  uniform highp vec3 centre;
   uniform highp vec2 scale;
   varying vec3 world, tint, surfaceNormal;
   varying vec2 texcoord;
   void main() {
     world = position;
-    vec3 v = camera * (position-vec3(${centre.join(',')}));
+    vec3 v = camera * (position-centre);
     gl_Position = vec4(v.xy*scale, -v.z/96., 1.);
     surfaceNormal = normal;
     tint = color;
@@ -27,6 +28,7 @@ const fragmentSource = `
   uniform sampler2D viewMap, sunMap, lampMap;
   uniform mat4 sunMapMatrix, lampMapMatrix;
   uniform mat3 camera;
+  uniform vec3 centre;
   uniform vec2 scale, ballCenter;
   uniform float night, lampPower, screenPower;
   varying vec3 world, tint, surfaceNormal;
@@ -55,7 +57,7 @@ const fragmentSource = `
   // Orthographic projection lets us measure the separation of two samples
   // directly in room units. Reject distant surfaces behind silhouettes.
   float ambientOcclusion(vec3 n, vec2 disk) {
-    vec3 p = camera*(world-vec3(${centre.join(',')}));
+    vec3 p = camera*(world-centre);
     vec3 normal = camera*n;
     float shade = 0.;
     for (int i = 0; i < 18; i++) {
@@ -322,7 +324,7 @@ export function gpuRenderer(canvas, vertices, atlas) {
   gl.activeTexture(gl.TEXTURE1)
   gl.enable(gl.DEPTH_TEST)
   const uniforms = Object.fromEntries(
-    ['camera', 'scale', 'night', 'lampPower', 'screenPower', 'ballCenter'].map((k) => [
+    ['camera', 'centre', 'scale', 'night', 'lampPower', 'screenPower', 'ballCenter'].map((k) => [
       k,
       gl.getUniformLocation(program, k),
     ]),
@@ -333,8 +335,9 @@ export function gpuRenderer(canvas, vertices, atlas) {
       gl.bufferSubData(gl.ARRAY_BUFFER, start * 4, data)
       depth.invalidate()
     },
-    draw(matrix, sx, sy, night, editor, lampPower, screenPower, floor, seconds) {
-      depth.draw(matrix, sx, sy, lampPower)
+    draw(view, night, editor, lampPower, screenPower, floor, seconds) {
+      const { matrix, centre, sx, sy } = view
+      depth.draw(matrix, centre, sx, sy, lampPower)
       if (editor) {
         gl.activeTexture(gl.TEXTURE2)
         gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, editor)
@@ -346,6 +349,7 @@ export function gpuRenderer(canvas, vertices, atlas) {
       gl.viewport(0, 0, canvas.width, canvas.height)
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
       gl.uniformMatrix3fv(uniforms.camera, false, matrix)
+      gl.uniform3fv(uniforms.centre, centre)
       gl.uniform2f(uniforms.scale, sx, sy)
       gl.uniform1f(uniforms.night, night)
       gl.uniform1f(uniforms.lampPower, lampPower)
@@ -372,7 +376,8 @@ export function softwareRenderer(canvas, vertices, atlas) {
   const sky = createWindowSky({ willReadFrequently: true })
   const colorChannels = [6, 7, 8]
   let editorPixels, skyPixels
-  return function draw(matrix, sx, sy, night, editor, lampPower, screenPower, floor, seconds) {
+  return function draw(view, night, editor, lampPower, screenPower, floor, seconds) {
+    const { matrix, centre, sx, sy } = view
     if (editor) editorPixels = editor.getContext('2d').getImageData(0, 0, 1024, 440).data
     if (sky.paint(night, seconds, matrix[6] + Math.sin(HOME.yaw), matrix[5]))
       skyPixels = sky.canvas

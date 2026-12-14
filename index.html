@@ -16,7 +16,7 @@
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
     <meta name="theme-color" content="#020208" />
     <link rel="canonical" href="https://liihuu.me/" />
-    <link rel="preload" as="image" href="/src/assets/loading-developer.webp" />
+    <link id="loading-art" rel="preload" as="image" href="/src/assets/loading-developer.webp" />
     <link rel="preload" as="image" href="/avatar.jpg" />
     <link rel="icon" type="image/jpeg" href="/avatar.jpg" />
     <link rel="apple-touch-icon" href="/avatar.jpg" />
@@ -142,6 +142,18 @@
     </div>
     <script>
       ;(() => {
+        const loading = document.getElementById('page-loading')
+        const art = new Image()
+        art.src = document.getElementById('loading-art').href
+        art.decode().then(
+          () => {
+            loading.dataset.playing = 'true'
+          },
+          () => {
+            loading.querySelector('.loading-developer').hidden = true
+          },
+        )
+
         const sizes = /* built resource sizes */ null
         const pending = new Map(
           Object.entries(
@@ -158,7 +170,7 @@
         bar.max = [...pending.values()].reduce((total, size) => total + size, 0)
         bar.value = 0
         const observer = new PerformanceObserver((list) => {
-          if (!bar.isConnected || bar.parentElement.dataset.failed) {
+          if (!bar.isConnected || loading.dataset.failed || loading.dataset.ready) {
             observer.disconnect()
             return
           }
@@ -169,8 +181,6 @@
             pending.delete(url.pathname)
           }
           if (!pending.size) {
-            bar.parentElement.dataset.ready = 'true'
-            bar.labels[0].textContent = '欢迎来我的工作室！'
             bar.removeAttribute('value')
             observer.disconnect()
           }

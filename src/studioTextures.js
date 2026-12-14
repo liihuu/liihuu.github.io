@@ -155,13 +155,7 @@ export function drawScreen(g) {
     g.arc(17 + 17 * i, 21, 5, 0, 2 * Math.PI)
     g.fill()
   }
-  // Project title and source path stay visible as the code scrolls.
-  for (const [x, y, h, color] of [[84, 20, 11, up], [94, 12, 14, down], [104, 9, 10, up]]) {
-    rect(x - 1, y - 5, 2, h + 10, color)
-    rect(x - 3, y, 6, h, color)
-  }
-  label('KLineChart', 120, 31, 28, '#f4f7ff', false, 700)
-  label('src   ›   extension   ›   indicator', 295, 28, 18, '#b7c4d7')
+  label('src   ›   extension   ›   indicator', 80, 28, 18, '#b7c4d7')
   rect(0, 43, 1024, 38, '#1a2230')
   rect(0, 43, 32, 373, '#202936')
   rect(0, 45, 3, 34, '#70b4ff')

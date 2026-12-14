@@ -10,7 +10,7 @@ import {
   makeAtlas,
   typingFrame,
 } from './studioTextures'
-import { HOME, centre, clamp, projectPoint, smoothstep } from './studioCamera'
+import { HOME, clamp, developerHead, projectPoint, studioView } from './studioCamera'
 import { gpuRenderer, softwareRenderer } from './studioRenderer'
 import { catBed, createCatBreathing } from './sleepingCat'
 import { createSteamPainter } from './steamPainter'
@@ -63,6 +63,11 @@ const interactiveFaces = [
     },
   ]),
 ]
+
+function waitForAnimation(element) {
+  return Promise.allSettled(element.getAnimations().map((animation) => animation.finished))
+}
+
 export default function Studio({ initialTheme }) {
   const ref = useRef(null),
     fallback = useRef(null),
@@ -118,8 +123,6 @@ export default function Studio({ initialTheme }) {
     )
     const target = gpu ? canvas : fallback.current
     const render = gpu ? gpu.draw : softwareRenderer(target, model, atlas)
-    let loading = document.getElementById('page-loading')
-
     const editor = document.createElement('canvas')
     const screenScale = gpu?.screenScale ?? 1
     editor.width = 1024 * screenScale
@@ -156,6 +159,30 @@ export default function Studio({ initialTheme }) {
       lastDraw = -100,
       dirty = true
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let loading = document.getElementById('page-loading')
+    let entryAnimation
+    function finishEntry() {
+      entryAnimation = null
+      if (loading.dataset.failed) return
+      loading.remove()
+      loading = null
+      document.getElementById('root').inert = false
+    }
+    async function welcome() {
+      // The first nod starts with the decoded illustration, in parallel with scene setup.
+      await waitForAnimation(loading.querySelector('.developer-head'))
+      if (!loading || loading.dataset.failed) return
+      if (motion.matches || !loading.dataset.playing) return finishEntry()
+      loading.dataset.ready = 'true'
+      loading.querySelector('label').textContent = '欢迎来我的工作室！'
+      loading.querySelector('progress').removeAttribute('value')
+      await waitForAnimation(loading.querySelector('.waving-arm'))
+      if (!loading || loading.dataset.failed) return
+      loading.dataset.entering = 'true'
+      entryAnimation = loading.getAnimations()[0]
+      if (entryAnimation) refresh()
+      else finishEntry()
+    }
     let view,
       audio,
       screenPower = 1
@@ -258,7 +285,7 @@ export default function Studio({ initialTheme }) {
     function draw(now) {
       frame = 0
       if (!visible || document.hidden) return
-      if (dirty || now - lastDraw >= (gpu || active.size ? 40 : 220)) {
+      if (dirty || (gpu && entryAnimation) || now - lastDraw >= (gpu || active.size ? 40 : 220)) {
         const ratio = gpu ? Math.min(devicePixelRatio, 2.5) : Math.min(1, 1080 / canvas.clientWidth)
         const w = Math.round(canvas.clientWidth * ratio),
           h = Math.round(canvas.clientHeight * ratio)
@@ -267,31 +294,22 @@ export default function Studio({ initialTheme }) {
           target.width = w
           target.height = h
         }
-        // A steeper, closer view lets the desk, chair and foreground fill a tall screen.
-        const portraitFraming = 1 - smoothstep(0.5, 1.1, w / h)
-        const azimuth = yaw + 0.075 * portraitFraming
-        const elevation = pitch + 0.225 * portraitFraming
-        const a = Math.cos(azimuth),
-          b = Math.sin(azimuth),
-          c = Math.cos(elevation),
-          d = Math.sin(elevation)
-        const matrix = [a, -b * d, b * c, 0, c, d, -b, -a * d, a * c]
-        const span = 6.96 - 0.4 * portraitFraming
-        // Bound the visible room span even in unusually tall or wide windows.
-        const size = Math.max(Math.min(w / span, h / 5.63), w / 20, h / 20)
+        // Sample the same timeline as the dissolve so the camera and controls settle together.
+        const firstFrame = !view
+        const entryProgress = entryAnimation?.effect.getComputedTiming().progress ?? 1
+        view = studioView(w / ratio, h / ratio, yaw, pitch, entryProgress)
+        const { matrix, unit } = view
         const floorMoved = !motion.matches && floor.step(Math.min(0.25, (now - lastDraw) / 1000))
-        view = { matrix, centre, unit: size / ratio, width: w / ratio, height: h / ratio }
-        if (dirty || floorMoved) {
+        if (dirty || entryAnimation || floorMoved) {
           // Map each object face into CSS pixels using the same orthographic camera.
-          const unit = size / ratio
           const [cupX, cupY] = projectPoint(view, ...drinkSurface)
           const puffScale = unit * 0.00345
           const plume = steam.current.style
           plume.width = 96 * puffScale + 'px'
-          plume.height = 160 * puffScale * c + 'px'
+          plume.height = 160 * puffScale * matrix[4] + 'px'
           plume.left = cupX - 48 * puffScale + 'px'
-          plume.top = cupY - 144 * puffScale * c + 'px'
-          const [headX, headY] = projectPoint(view, -0.651, 1.85, 0.44)
+          plume.top = cupY - 144 * puffScale * matrix[4] + 'px'
+          const [headX, headY] = projectPoint(view, ...developerHead)
           mood.current.style.left = headX + 'px'
           mood.current.style.top = headY - unit * 0.34 + 'px'
           const [clockX, clockY] = projectPoint(
@@ -304,9 +322,11 @@ export default function Studio({ initialTheme }) {
           clockHands.current.style.top = clockY + 'px'
           clockHands.current.style.width = unit * 0.52 + 'px'
           clockHands.current.style.height = unit * 0.52 + 'px'
-          clockHands.current.style.transform = `translate(-50%, -50%) matrix(${a}, ${
-            b * d
-          }, 0, ${c}, 0, 0)`
+          const horizontal = [matrix[0], -matrix[1]]
+          clockHands.current.style.transform =
+            `translate(-50%, -50%) matrix(${horizontal}, 0, ${matrix[4]}, 0, 0)`
+        }
+        if (dirty || floorMoved || (entryAnimation && entryProgress === 1)) {
           for (const [key, face] of interactiveFaces) {
             const obj = floor.poses[key] ?? face
             const downY = obj.horizontal ? 0 : -1,
@@ -320,10 +340,9 @@ export default function Studio({ initialTheme }) {
             )
             node.style.width = obj.width * unit + 'px'
             node.style.height = obj.height * unit + 'px'
-            node.style.transform =
-              'matrix(' +
-              [a, b * d, -b * downZ, -c * downY + a * d * downZ, left, top].join(',') +
-              ')'
+            const dx = matrix[6] * downZ
+            const dy = -matrix[4] * downY - matrix[7] * downZ
+            node.style.transform = `matrix(${matrix[0]}, ${-matrix[1]}, ${dx}, ${dy}, ${left}, ${top})`
           }
         }
         // A reversal traverses only the remaining part of the same sky path.
@@ -373,7 +392,7 @@ export default function Studio({ initialTheme }) {
           }
           if (part.kind === 'cup')
             steam.current.style.transform =
-              'translateY(' + (-state.value * c * size) / ratio + 'px)'
+              `translateY(${-state.value * matrix[4] * unit}px)`
           movePart(model, part, part.base, state.value)
           gpu?.update(part.start, model.subarray(part.start, part.end))
           if (progress === 1) active.delete(part)
@@ -381,35 +400,10 @@ export default function Studio({ initialTheme }) {
         const seconds = motion.matches ? 0 : (now - typingStart) / 1000
         breathe(seconds)
         animateTyping(screenPower && !motion.matches ? typing : null, active)
-        render(
-          matrix,
-          (2 * size) / w,
-          (2 * size) / h,
-          night,
-          changed ? editor : null,
-          lampPower,
-          screenPower,
-          floor.poses,
-          seconds,
-        )
+        render(view, night, changed ? editor : null, lampPower, screenPower, floor.poses, seconds)
         paintSteam(motion.matches ? 0 : now / 1000)
-        if (loading) {
-          document.getElementById('root').inert = false
-          const overlay = loading
-          loading = null
-          overlay.inert = true
-          overlay.style.pointerEvents = 'none'
-          const finishLoading = () => overlay.remove()
-          if (motion.matches) finishLoading()
-          else {
-            const fade = overlay.animate([{ opacity: 1 }, { opacity: 0 }], {
-              duration: 220,
-              easing: 'ease-out',
-              fill: 'forwards',
-            })
-            fade.finished.then(finishLoading, finishLoading)
-          }
-        }
+        if (firstFrame && loading) welcome()
+        if (entryAnimation && entryProgress === 1) finishEntry()
         lastDraw = now
         dirty = false
       }
@@ -496,6 +490,7 @@ export default function Studio({ initialTheme }) {
     document.addEventListener('visibilitychange', refresh)
     refresh()
     return () => {
+      loading = null
       audio?.close().catch(() => {})
       activateObject.current = null
       resetView.current = null

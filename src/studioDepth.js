@@ -1,6 +1,5 @@
 import { Matrix4, Vector3 } from 'three'
 import { lampAxis, lampLight } from './taskLamp'
-import { centre } from './studioCamera'
 
 // Aim the orthographic shadow camera at the window opening. Only rays that
 // pass through the reveal and the moving sash can reach the room.
@@ -106,7 +105,7 @@ export function createDepthPass(gl, scene, vertexCount) {
     return null
   }
   const camera = new Matrix4()
-  const offset = new Matrix4().makeTranslation(-centre[0], -centre[1], -centre[2])
+  const offset = new Matrix4()
   let geometryDirty = true, lampDirty = true
 
   function render(texture, matrix) {
@@ -120,9 +119,9 @@ export function createDepthPass(gl, scene, vertexCount) {
     invalidate() {
       geometryDirty = lampDirty = true
     },
-    draw(m, sx, sy, lampPower) {
+    draw(m, centre, sx, sy, lampPower) {
       const moved = camera.elements[0] !== m[0]*sx || camera.elements[5] !== m[4]*sy ||
-        camera.elements[8] !== m[6]*sx
+        camera.elements[8] !== m[6]*sx || centre.some((value, i) => offset.elements[12 + i] !== -value)
       if (!geometryDirty && !moved && !(lampPower && lampDirty)) return
       gl.useProgram(program)
       gl.bindFramebuffer(gl.FRAMEBUFFER, frame)
@@ -134,6 +133,7 @@ export function createDepthPass(gl, scene, vertexCount) {
         lampDirty = false
       }
       if (geometryDirty || moved) {
+        offset.makeTranslation(-centre[0], -centre[1], -centre[2])
         camera.set(
           m[0]*sx, m[3]*sx, m[6]*sx, 0,
           m[1]*sy, m[4]*sy, m[7]*sy, 0,
