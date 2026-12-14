@@ -16,6 +16,7 @@
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
     <meta name="theme-color" content="#020208" />
     <link rel="canonical" href="https://liihuu.me/" />
+    <link rel="preload" as="image" href="/src/assets/loading-developer.webp" />
     <link rel="preload" as="image" href="/avatar.jpg" />
     <link rel="icon" type="image/jpeg" href="/avatar.jpg" />
     <link rel="apple-touch-icon" href="/avatar.jpg" />
@@ -123,7 +124,18 @@
   </head>
   <body>
     <div id="page-loading">
-      <div class="loading-developer" aria-hidden="true"></div>
+      <div class="loading-developer" aria-hidden="true">
+        <div class="developer-head">
+          <div class="developer-eyes"></div>
+          <div class="developer-smile"></div>
+          <div class="developer-grin"></div>
+        </div>
+        <div class="resting-arm"></div>
+        <div class="typing-arm"></div>
+        <div class="waving-arm"></div>
+        <div class="developer-notes"></div>
+        <div class="coffee-steam"></div>
+      </div>
       <label role="status" for="loading-progress">等我敲完这行代码…</label>
       <progress id="loading-progress"></progress>
       <button type="button" hidden onclick="location.reload()">重新加载</button>
