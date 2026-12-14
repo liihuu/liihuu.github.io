@@ -294,33 +294,6 @@ a:focus-visible {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.visit-count {
-  position: absolute;
-  bottom: max(var(--edge), env(safe-area-inset-bottom));
-  left: max(var(--edge), env(safe-area-inset-left));
-  padding: 6px 12px;
-  border-radius: 999px;
-  color: var(--text);
-  background: var(--control);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  pointer-events: none;
-}
-@media (max-width: 650px) and (max-aspect-ratio: 4/5) and (min-height: 661px) {
-  .visit-count {
-    bottom: calc(max(var(--edge), env(safe-area-inset-bottom)) + 58px);
-    left: 50%;
-    transform: translateX(-50%);
-    white-space: nowrap;
-    background: transparent;
-  }
-}
-@media (max-height: 450px) {
-  .visit-count {
-    padding: 4px 8px;
-    font-size: 10px;
-  }
-}
 .theme-toggle {
   top: max(var(--edge), env(safe-area-inset-top));
   right: max(var(--edge), env(safe-area-inset-right));

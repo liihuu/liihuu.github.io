@@ -23,13 +23,6 @@ import { bookSpines, drinkSurface, objects, profile, shelfTop } from './studioOb
 import coatUrl from './assets/tabby-coat.webp'
 import qrcode from './assets/qrcode.png'
 
-function loadVisitCounter() {
-  const script = document.createElement('script')
-  script.async = true
-  script.src = 'https://cdn.busuanzi.cc/busuanzi/3.6.9/busuanzi.min.js'
-  document.head.append(script)
-}
-
 const interactiveFaces = [
   ...Object.entries(floorObjects),
   ['cat', { label: '摸摸熟睡的小猫', x: catBed.x, y: 0.29, z: catBed.z, width: 0.86, height: 0.45 }],
@@ -406,10 +399,7 @@ export default function Studio({ initialTheme }) {
           loading = null
           overlay.inert = true
           overlay.style.pointerEvents = 'none'
-          const finishLoading = () => {
-            overlay.remove()
-            loadVisitCounter()
-          }
+          const finishLoading = () => overlay.remove()
           if (motion.matches) finishLoading()
           else {
             const fade = overlay.animate([{ opacity: 1 }, { opacity: 0 }], {
@@ -583,9 +573,6 @@ export default function Studio({ initialTheme }) {
         />
       ))}
       <ThemeSwitcher theme={theme} onChange={switchScene} />
-      <span className="visit-count" id="busuanzi_container_site_pv" style={{ display: 'none' }}>
-        累计访问 <span id="busuanzi_value_site_pv" /> 次
-      </span>
       {arcade && <DeskArcade onClose={() => setArcade(false)} />}
       <div className="view-controls">
         <span className="view-hint">
