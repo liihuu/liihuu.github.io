@@ -123,8 +123,8 @@
   </head>
   <body>
     <div id="page-loading">
-      <div class="loading-monitor" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-      <label role="status" for="loading-progress">正在加载工作室…</label>
+      <div class="loading-developer" aria-hidden="true"></div>
+      <label role="status" for="loading-progress">等我敲完这行代码…</label>
       <progress id="loading-progress"></progress>
       <button type="button" hidden onclick="location.reload()">重新加载</button>
     </div>
@@ -157,7 +157,8 @@
             pending.delete(url.pathname)
           }
           if (!pending.size) {
-            bar.labels[0].textContent = '正在布置工作室…'
+            bar.parentElement.dataset.ready = 'true'
+            bar.labels[0].textContent = '欢迎来我的工作室！'
             bar.removeAttribute('value')
             observer.disconnect()
           }

@@ -14,112 +14,132 @@ h2 {
   margin: 0;
 }
 #page-loading {
-  --loading-accent: #405e50;
+  --paper: #f6efdc;
+  --glow: #fffaeb;
+  --dot: #9965331c;
+  --track: #ede2c9;
+  --fill: #528865;
+  --shine: #8fbb83;
+  --edge: #48352f;
+  --shadow: #ae703526;
   position: fixed;
   inset: 0;
   z-index: 10;
   display: grid;
   place-content: center;
   justify-items: center;
-  gap: 12px;
-  background: #b3bcaa;
-  color: #31443c;
-  font-size: 14px;
+  gap: 14px;
+  background:
+    radial-gradient(ellipse closest-side, var(--glow) 24%, transparent 100%),
+    radial-gradient(var(--dot) 1px, transparent 1.2px) center / 18px 18px,
+    var(--paper);
+  color: var(--edge);
 }
 [data-theme='dark'] #page-loading {
-  --loading-accent: #e2bf8f;
-  background: #1e2b38;
-  color: #f4eddf;
+  --paper: #19262f;
+  --glow: #304343;
+  --dot: #b4d1bf16;
+  --track: #374742;
+  --fill: #e7a451;
+  --shine: #ffda88;
+  --edge: #ffebc5;
+  --shadow: #0d171d66;
 }
-.loading-monitor {
-  position: relative;
-  display: flex;
-  align-items: end;
-  justify-content: center;
-  gap: 3px;
-  width: 60px;
-  height: 42px;
-  margin-bottom: 12px;
-  padding: 8px;
-  border: 2px solid currentColor;
-  border-radius: 6px;
-  color: var(--loading-accent);
+.loading-developer {
+  width: min(340px, 80vw, 80vh);
+  aspect-ratio: 136 / 82;
+  overflow: hidden;
+  filter: drop-shadow(0 5px var(--shadow));
 }
-.loading-monitor::after {
+.loading-developer::before {
   content: '';
-  position: absolute;
-  bottom: -8px;
-  width: 22px;
-  height: 6px;
-  background: linear-gradient(currentColor, currentColor) center / 5px 100% no-repeat;
-  border-bottom: 2px solid currentColor;
+  display: block;
+  /* Two rows of 16 frames: typing above, waving below. */
+  width: 1600%;
+  height: 100%;
+  background: url('./assets/loading-developer.webp?inline') left top / 100% 200% no-repeat;
+  image-rendering: pixelated;
 }
-.loading-monitor i {
-  width: 5px;
-  height: 35%;
-  background: currentColor;
-  border-radius: 1px;
+#page-loading[data-ready]:not([data-failed]) .loading-developer::before {
+  background-position: left bottom;
 }
-.loading-monitor i:nth-child(2) {
-  height: 58%;
-}
-.loading-monitor i:nth-child(3) {
-  height: 46%;
-}
-.loading-monitor i:nth-child(4) {
-  height: 75%;
-}
-.loading-monitor i:nth-child(5) {
-  height: 95%;
+#page-loading label {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: 0.08em;
 }
 #loading-progress {
+  --blocks: repeating-linear-gradient(90deg, transparent 0 10px, var(--track) 10px 12px);
+  --meter: var(--blocks), linear-gradient(var(--shine) 2px, var(--fill) 2px);
   appearance: none;
-  width: min(164px, 60vw);
-  height: 4px;
+  width: min(222px, 68vw);
+  height: 16px;
+  padding: 2px;
   overflow: hidden;
-  border: none;
-  border-radius: 4px;
-  color: var(--loading-accent);
-  background: color-mix(in srgb, currentColor 18%, transparent);
+  border: 2px solid var(--edge);
+  border-radius: 5px;
+  box-shadow: 0 3px var(--shadow);
+  background: var(--track);
+  color: var(--fill);
 }
 #loading-progress::-webkit-progress-bar {
   background: transparent;
 }
 #loading-progress::-webkit-progress-value {
-  background: currentColor;
-  border-radius: inherit;
+  background: var(--meter);
 }
 #loading-progress::-moz-progress-bar {
-  background: currentColor;
-  border-radius: inherit;
+  background: var(--meter);
 }
 #loading-progress:indeterminate {
-  background-image: linear-gradient(currentColor, currentColor);
-  background-size: 36% 100%;
-  background-repeat: no-repeat;
-  background-position: center;
+  background:
+    var(--blocks),
+    linear-gradient(100deg, transparent 36%, var(--shine) 50%, transparent 64%)
+      center / 260% 100%,
+    var(--fill);
+  background-clip: content-box;
+  background-origin: content-box;
+  box-shadow: inset 0 0 0 2px var(--track), 0 3px var(--shadow);
+}
+#loading-progress:indeterminate::-moz-progress-bar {
+  background: transparent;
 }
 @media (prefers-reduced-motion: no-preference) {
+  #page-loading:not([data-failed]) .loading-developer::before {
+    animation: loading-developer 1.6s steps(16) infinite;
+  }
   #loading-progress:indeterminate {
-    animation: loading-scan 1s ease-in-out infinite alternate;
+    animation: loading-shine 1.2s linear infinite;
   }
   #loading-progress::-webkit-progress-value {
-    transition: width 0.15s ease-out;
+    transition: width 0.2s ease-out;
   }
 }
-@keyframes loading-scan {
+@keyframes loading-developer {
+  to {
+    transform: translateX(-100%);
+  }
+}
+@keyframes loading-shine {
   from {
-    background-position: left;
+    background-position: left, right;
   }
   to {
-    background-position: right;
+    background-position: left, left;
   }
 }
 #page-loading button {
-  padding: 6px 16px;
-  border: 1px solid currentColor;
-  border-radius: 20px;
-  background: transparent;
+  padding: 7px 20px;
+  border: 2px solid var(--edge);
+  border-radius: 6px;
+  background: var(--track);
+  box-shadow: 0 3px var(--edge);
+  font-size: 14px;
+}
+#page-loading button:active {
+  transform: translateY(3px);
+  box-shadow: none;
 }
 button {
   font: inherit;
