@@ -12,7 +12,7 @@ import {
 } from './studioTextures'
 import { HOME, centre, clamp, projectPoint, smoothstep } from './studioCamera'
 import { gpuRenderer, softwareRenderer } from './studioRenderer'
-import { catBed } from './sleepingCat'
+import { catBed, createCatBreathing } from './sleepingCat'
 import { createSteamPainter } from './steamPainter'
 import { createTypingMotion } from './typingMotion'
 import { pickPart, playContact, movePart } from './studioFeedback'
@@ -20,6 +20,7 @@ import { DeskArcade } from './DeskArcade'
 import ThemeSwitcher from './ThemeSwitcher'
 import { applyTheme } from './themes'
 import { bookSpines, drinkSurface, objects, profile, shelfTop } from './studioObjects'
+import coatUrl from './assets/tabby-coat.webp'
 import qrcode from './assets/qrcode.png'
 
 function loadVisitCounter() {
@@ -77,6 +78,7 @@ export default function Studio({ initialTheme }) {
   const mood = useRef(null)
   const clockHands = useRef(null)
   const [portrait, setPortrait] = useState(undefined)
+  const [coat, setCoat] = useState(undefined)
   const hitAreas = useRef({}),
     resetView = useRef(null)
   const [arcade, setArcade] = useState(false)
@@ -106,13 +108,15 @@ export default function Studio({ initialTheme }) {
     changeLighting.current?.(next === 'dark' ? 1 : 0)
   }
   useEffect(() => {
-    if (portrait === undefined) return
+    if (portrait === undefined || coat === undefined) return
     const parts = []
     const canvas = ref.current,
       model = studioModel(parts),
-      atlas = makeAtlas(portrait)
+      atlas = makeAtlas(portrait, coat)
     const gpu = gpuRenderer(canvas, model, atlas)
-    const floor = createFloorMotion(model, parts, (start, data) => gpu?.update(start, data))
+    const upload = (start, data) => gpu?.update(start, data)
+    const floor = createFloorMotion(model, parts, upload)
+    const breathe = createCatBreathing(model, parts, upload)
     const animateTyping = createTypingMotion(
       model,
       parts,
@@ -191,7 +195,7 @@ export default function Studio({ initialTheme }) {
         return
       }
       const kind = part.kind === 'windowSash' ? 'window' : part.kind
-      if (kind === 'cat' || kind === 'catEar') {
+      if (kind === 'cat' || kind === 'catEar' || kind === 'catBed') {
         const now = performance.now()
         for (const ear of ears) {
           ear.base ??= model.slice(ear.start, ear.end)
@@ -338,7 +342,7 @@ export default function Studio({ initialTheme }) {
         const typing = typingFrame(now - typingStart - typingPause - pausedNow)
         const count = motion.matches ? Infinity : typing.count
         const stage = chartStage(count)
-        const chartChanged = stage >= 3 && stage !== previousStage
+        const chartChanged = stage !== previousStage
         const codeChanged = count !== previousCount
         if (chartChanged) drawChartPreview(editorContext, stage)
         if (codeChanged) drawEditorCode(editorContext, count)
@@ -381,6 +385,8 @@ export default function Studio({ initialTheme }) {
           gpu?.update(part.start, model.subarray(part.start, part.end))
           if (progress === 1) active.delete(part)
         }
+        const seconds = motion.matches ? 0 : (now - typingStart) / 1000
+        breathe(seconds)
         animateTyping(screenPower && !motion.matches ? typing : null, active)
         render(
           matrix,
@@ -391,7 +397,7 @@ export default function Studio({ initialTheme }) {
           lampPower,
           screenPower,
           floor.poses,
-          motion.matches ? 0 : (now - typingStart) / 1000,
+          seconds,
         )
         paintSteam(motion.matches ? 0 : now / 1000)
         if (loading) {
@@ -519,29 +525,22 @@ export default function Studio({ initialTheme }) {
       document.removeEventListener('visibilitychange', refresh)
       window.clearInterval(clockTimer)
     }
-  }, [portrait])
+  }, [portrait, coat])
   return (
     <main className="studio-room" aria-label="liihuu 的三维工作室">
-      <h1 className="studio-identity">
-        <button
-          type="button"
-          aria-haspopup="dialog"
-          title="查看个人名片和联系方式"
-          onClick={() => dialog.current.showModal()}
-        >
-          <img src="/avatar.jpg" alt="" width="52" height="52" />
-          <span>
-            <strong>{profile.name}</strong>
-            <span>{profile.role} · KLineChart 作者</span>
-          </span>
-        </button>
-      </h1>
+      <img
+        hidden
+        src={coatUrl}
+        alt=""
+        onLoad={(e) => setCoat(e.currentTarget)}
+        onError={() => setCoat(null)}
+      />
       <canvas className="room-canvas outline" ref={fallback} aria-hidden="true" />
       <canvas
         className="room-canvas"
         ref={ref}
         tabIndex="0"
-        aria-label="程序员正在房间里敲代码。拖动或用方向键转动视角，Home 键复位。"
+        aria-label="程序员正在开发 KLineChart，左侧编写均线指标，右侧预览 K 线图。拖动或用方向键转动视角，Home 键复位。"
       />
       <canvas
         ref={steam}

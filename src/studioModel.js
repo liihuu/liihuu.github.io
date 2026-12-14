@@ -23,10 +23,10 @@ export const clockCenter = [-0.34, 3.48, -2.17]
 export function studioModel(parts = []) {
   const vertices = []
   // Negative U values distinguish untextured finishes in the lighting shader.
-  const matte = [-1, -1], enamel = [-3, -1], cloth = [-4, -1]
+  const matte = [-1, -1], enamel = [-3, -1], cloth = [-4, -1], fur = [-6, -1]
   const finishes = {
     lamp: enamel, cup: enamel, mouse: enamel, chair: cloth, developer: cloth,
-    cat: cloth, catEar: cloth, curtain: cloth, globe: [-5, -1],
+    cat: fur, catEar: fur, catBed: cloth, curtain: cloth, globe: [-5, -1],
   }
   let finish = matte
   function part(kind, details) {
@@ -36,13 +36,14 @@ export function studioModel(parts = []) {
   }
   const colors = new Map()
   function tri(points, color, normals, uvs, movement = [0, 0, 0]) {
-    if (!colors.has(color)) colors.set(color, rgb(color))
+    if (typeof color === 'string' && !colors.has(color)) colors.set(color, rgb(color))
+    const solid = colors.get(color)
     const flat = normals ? null : unit(cross(sub(points[1], points[0]), sub(points[2], points[0])))
     points.forEach((p, i) =>
       vertices.push(
         ...p,
         ...(normals?.[i] || flat),
-        ...colors.get(color),
+        ...(solid ?? color[i]),
         ...(uvs?.[i] || finish),
         movement[i],
       ),
@@ -223,7 +224,7 @@ export function studioModel(parts = []) {
       0.13,
       top - bottom,
       right - left,
-      '#b4cdbd',
+      plasterColor,
       wallFinishUV,
     )
   }
@@ -398,22 +399,6 @@ export function studioModel(parts = []) {
   )
 
   buildCurtains({ part, tube, oval, tri })
-  // Box frame with a recessed print, paper mat and separate timber rails.
-  part('print')
-  const artX = -2.165, artY = 3.075
-  box(artX, artY, -2.194, 1.01, 0.79, 0.042, '#f6eee0')
-  for (const sign of [-1, 1]) {
-    box(artX, artY + sign * 0.406, -2.176, 1.066, 0.028, 0.078, '#795438')
-    box(artX + sign * 0.519, artY, -2.176, 0.028, 0.784, 0.078, '#885f3b')
-  }
-  quad(
-    [artX - 0.432, artY - 0.311, -2.172],
-    [artX + 0.432, artY - 0.311, -2.172],
-    [artX + 0.432, artY + 0.311, -2.172],
-    [artX - 0.432, artY + 0.311, -2.172],
-    '#ffffff',
-    uv(1090, 1014, 316, 228),
-  )
 
   part('clock')
   const [clockX, clockY, clockZ] = clockCenter
@@ -1116,8 +1101,7 @@ export function studioModel(parts = []) {
   buildTaskLamp({ tri, tube, part })
 
   buildFloorObjects({ part, tri })
-  part('cat')
-  buildSleepingCat({ part, tri, oval, tube })
+  buildSleepingCat({ part, tri })
   buildChair({ part, tri, tube, shell })
   part('developer')
   buildDeveloper({ tri, oval, tube, shell, part })

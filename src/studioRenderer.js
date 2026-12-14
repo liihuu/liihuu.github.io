@@ -85,7 +85,7 @@ const fragmentSource = `
       gl_FragColor = vec4(mix(outside,mix(vec3(.94,.98,1.),vec3(.14,.2,.30),night),reflection),1.);
       return;
     }
-    if (texcoord.x >= 0. && texcoord.x < .51 && texcoord.y < .22) {
+    if (texcoord.x >= 0. && texcoord.x < .51 && texcoord.y >= 0. && texcoord.y < .22) {
       vec3 display = texture2D(editor,texcoord*vec2(2.,4.)).rgb;
       vec2 glass = texcoord*vec2(2.,2048./440.);
       float wash = clamp(.42-glass.x-.32*glass.y+.59*eye.x,0.,1.);
@@ -94,7 +94,9 @@ const fragmentSource = `
       return;
     }
 
-    vec3 base = texcoord.x < 0. ? tint : texture2D(atlas,texcoord).rgb;
+    // Negative V on textured surfaces selects fur in the static atlas.
+    bool coat = texcoord.x >= 0. && texcoord.y < 0.;
+    vec3 base = texcoord.x < 0. ? tint : texture2D(atlas,abs(texcoord)).rgb;
     vec3 n = surfaceNormal/max(length(surfaceNormal),.001);
     if (dot(n,eye)<0.) n = -n;
     float grain = noise(gl_FragCoord.xy);
@@ -107,6 +109,14 @@ const fragmentSource = `
     if (plaster) {
       float seam = abs(n.x)>.5 ? world.z+2.215 : world.x+2.975;
       ao *= 1.-.13*exp(-max(0.,seam)*3.)-.18*exp(-world.y*2.);
+      if (n.x>.9) {
+        // Soft occlusion on the reveal follows the gathered linen and hem.
+        float spread = smoothstep(.04,1.14,abs(world.y-1.56));
+        float center = 1.76-spread*mix(.14,.30,step(1.56,world.y));
+        float distanceToPanel = abs(abs(world.z+.05)-center);
+        float curtain = 1.-smoothstep(.04+.16*spread,.40+.29*spread,distanceToPanel);
+        ao *= 1.-.17*curtain*smoothstep(.19,.61,world.y)*(1.-smoothstep(3.17,3.49,world.y));
+      }
       base += (grain-.5)*.006;
     }
     if (floorboard) {
@@ -131,7 +141,9 @@ const fragmentSource = `
     vec3 ambient = mix(vec3(.55,.45,.37),vec3(.86,.885,.93),up);
     ambient *= .84+.16*horizon;
     ambient += windowFill*(.16+.38*facing)*vec3(.78,.93,1.);
-    ambient += vec3(.13,.115,.094)*smoothstep(-.2,.85,n.z);
+    float returnLight = smoothstep(-.2,.85,n.z);
+    if (plaster) returnLight = .52+.35*returnLight;
+    ambient += vec3(.13,.115,.094)*returnLight;
     if (plaster) {
       ambient += vec3(.12,.108,.08)*exp(-abs(world.y-1.9)*.76);
       ambient *= 1.-.095*smoothstep(2.4,5.4,world.y);
@@ -207,9 +219,14 @@ const fragmentSource = `
       reflected += rim*(.034+.12*windowFill)*vec3(.78,.89,1.);
       base *= 1.+(grain-.5)*.055;
     }
+    if (coat || texcoord.x < -5.5) {
+      // Soft forward scattering at the tips of the coat.
+      reflected *= .22;
+      reflected += rim*(.11+.26*windowFill)*mix(vec3(1.,.85,.62),vec3(.58,.67,.88),night);
+    }
     vec3 shaded = base*light + reflected*gloss*ao;
     float bulb = lampPower*night;
-    if (texcoord.x < -4.5) {
+    if (abs(texcoord.x+5.)<.1) {
       shaded = mix(shaded,vec3(1.33,1.015,.69)-rim*vec3(.06,.16,.24),bulb);
     } else {
       vec3 fromGlobe = camera*globe;
@@ -353,6 +370,7 @@ export function softwareRenderer(canvas, vertices, atlas) {
   const ctx = canvas.getContext('2d')
   const pixels = atlas.getContext('2d').getImageData(0, 0, atlas.width, atlas.height).data
   const sky = createWindowSky({ willReadFrequently: true })
+  const colorChannels = [6, 7, 8]
   let editorPixels, skyPixels
   return function draw(matrix, sx, sy, night, editor, lampPower, screenPower, floor, seconds) {
     if (editor) editorPixels = editor.getContext('2d').getImageData(0, 0, 1024, 440).data
@@ -392,13 +410,17 @@ export function softwareRenderer(canvas, vertices, atlas) {
             (-0.56 * vertices[i + 3] + 0.83 * vertices[i + 4] + 0.68 * vertices[i + 5]) / 1.21,
           )
       const plaster = vertices[i + 10] < -1.5
+      const coat = vertices[i + 9] >= 0 && vertices[i + 10] < 0
       const surfaceLight = plaster ? 0.96 + (light - 0.88) * 0.28 : light
       const sunFace = Math.max(0, (
         sunDirection[0] * vertices[i + 3] +
         sunDirection[1] * vertices[i + 4] +
         sunDirection[2] * vertices[i + 5]
       ) / Math.hypot(...sunDirection))
-      const fill = [6, 7, 8].map((k) => vertices[i + k] * surfaceLight * 255)
+      const fill = colorChannels.map((k) => vertices[i + k] * surfaceLight * 255)
+      const gradient = vertices[i + 9] < 0 && colorChannels.some(
+        (k) => vertices[i + k] !== vertices[i + k + 12] || vertices[i + k] !== vertices[i + k + 24],
+      )
       const minX = Math.max(0, Math.floor(Math.min(vertexA[0], vertexB[0], vertexC[0]))),
         maxX = Math.min(w - 1, Math.ceil(Math.max(vertexA[0], vertexB[0], vertexC[0])))
       const minY = Math.max(0, Math.floor(Math.min(vertexA[1], vertexB[1], vertexC[1]))),
@@ -417,14 +439,24 @@ export function softwareRenderer(canvas, vertices, atlas) {
           depth[k] = z
           let source = fill,
             offset = 0
-          if (vertices[i + 9] >= 0) {
+          if (gradient) {
+            // Match the GPU's interpolated tabby markings and cushion shading.
+            for (let channel = 0; channel < 3; channel++) {
+              const c = i + colorChannels[channel]
+              fill[channel] = (t * vertices[c] + u * vertices[c + 12] + v * vertices[c + 24]) *
+                surfaceLight * 255
+            }
+          } else if (vertices[i + 9] >= 0) {
             let tx = Math.floor(
               atlas.width * (t * vertices[i + 9] + u * vertices[i + 21] + v * vertices[i + 33]),
             )
-            let ty = Math.floor(
-              atlas.height * (t * vertices[i + 10] + u * vertices[i + 22] + v * vertices[i + 34]),
-            )
-            if (tx >= 1080 && ty < 640) {
+            const textureV = t * vertices[i + 10] + u * vertices[i + 22] + v * vertices[i + 34]
+            let ty = Math.floor(atlas.height * Math.abs(textureV))
+            if (coat) {
+              const texel = 4 * (ty * atlas.width + tx)
+              for (let channel = 0; channel < 3; channel++)
+                fill[channel] = pixels[texel + channel] * surfaceLight
+            } else if (tx >= 1080 && ty < 640) {
               tx = clamp(
                 Math.floor(((tx - 1080) / 940) * sky.canvas.width),
                 0,
@@ -450,7 +482,7 @@ export function softwareRenderer(canvas, vertices, atlas) {
           let r = 1,
             g = 1,
             b = 1
-          const litSurface = vertices[i + 9] < 0 || vertices[i + 10] > 0.32
+          const litSurface = coat || vertices[i + 9] < 0 || vertices[i + 10] > 0.32
           if (litSurface) {
             const indirect =
               1 /

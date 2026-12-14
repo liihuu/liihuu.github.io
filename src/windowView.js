@@ -156,7 +156,7 @@ function moonLayer() {
 }
 
 function district(night) {
-  let seed = 7319
+  let seed = 4268130383
   function random() {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
     return seed / 4294967296
@@ -189,47 +189,93 @@ function district(night) {
     ctx.closePath()
     ctx.fill()
   }
-  // Reuse a few full-resolution crowns across the street and foreground layers.
-  function crown() {
-    const canvas = surface(300, 240)
+  // Trees are painted once at a generous width to account for the oblique window.
+  // Each fork ends in a different group of leaves, with open sky between boughs.
+  function treeSprite(variant) {
+    const canvas = surface(392, 220)
     const ctx = canvas.getContext('2d')
-    const r = 100
-    ctx.translate(150, 120)
-    for (let i = 0; i < 85; i++) {
-      const angle = random() * Math.PI * 2,
-        distance = Math.sqrt(random()) * r
-      const dx = Math.cos(angle) * distance,
-        dy = Math.sin(angle) * distance * 0.74
-      const light = clamp(0.42 - (dx * 0.18 + dy * 0.7) / r + random() * 0.25, 0, 1)
-      const radius = r * (0.11 + random() * 0.16)
-      ctx.fillStyle = night
-        ? `hsl(204 34% ${11 + 12 * light}%)`
-        : `hsl(${166 - 87 * light} 24% ${31 + 39 * light}%)`
-      ctx.beginPath()
-      for (let j = 0; j < 6; j++) {
-        const px = dx + (random() - 0.5) * 1.4 * radius
-        const py = dy + (random() - 0.5) * radius
-        const leaf = radius * (0.25 + 0.37 * random())
-        ctx.moveTo(px + leaf, py)
-        ctx.arc(px, py, leaf, 0, 2 * Math.PI)
+    ctx.translate(196, 219)
+    let state = 431 + variant * 891
+    function vary() {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+      return state / 4294967296
+    }
+    const foliage = night
+      ? ['#111e2f', '#17283a', '#203449', '#2b4357', '#3d5666', '#536b76']
+      : [
+          ['#253f3c', '#35594a', '#517650', '#739455', '#a1b969', '#c7d987'],
+          ['#243f40', '#32554e', '#476e5b', '#638e64', '#88ae70', '#b5ca80'],
+          ['#30433d', '#425e46', '#638046', '#829f53', '#aec471', '#d8da88'],
+        ][variant % 3]
+    function branch(x, y, u, v, thickness) {
+      const length = Math.hypot(u - x, v - y)
+      const dx = ((y - v) / length) * thickness
+      const dy = ((u - x) / length) * thickness
+      polygon(ctx, [
+        [x - dx, y - dy],
+        [x + dx, y + dy],
+        [u + dx * 0.55, v + dy * 0.55],
+        [u - dx * 0.55, v - dy * 0.55],
+      ], color('#594d41', '#151f2c'))
+      if (thickness > 2) {
+        polygon(ctx, [
+          [x - dx, y - dy],
+          [x - dx * 0.43, y - dy * 0.43],
+          [u - dx * 0.55, v - dy * 0.55],
+        ], color('#a28b67', '#344353'))
       }
-      ctx.fill()
-      ctx.fillStyle = night ? '#84a1ca21' : '#fff7c338'
-      ctx.beginPath()
-      for (let j = 0; j < 8; j++) {
-        const px = dx + Math.sin(9 * i + 3.4 * j) * radius * 0.75
-        const py = dy - radius * (0.45 + 0.27 * Math.sin(8 * j + i))
-        ctx.moveTo(px, py)
-        ctx.ellipse(px, py, radius * 0.16, radius * 0.08, -0.5, 0, Math.PI * 2)
+    }
+    const lean = 18 * (vary() - 0.5)
+    const fork = -47 - vary() * 13
+    branch(0, 0, lean, fork - 2, 7)
+    branch(lean, fork, -lean, -96, 4.2)
+    const tips = []
+    for (const [x, y] of [
+      [-119, -93], [95, -84], [-58, -103], [121, -114],
+      [-86, -136], [40, -125], [71, -148], [-18, -163],
+    ]) {
+      const tx = x + (vary() - 0.5) * 39
+      const ty = y + (vary() - 0.5) * 24
+      const high = y < -112
+      const base = high ? -lean : lean
+      const jointX = tx * (0.36 + vary() * 0.25)
+      const jointY = (high ? -96 : fork) * 0.48 + ty * 0.52 + 7 * vary()
+      branch(base, high ? -93 : fork, jointX, jointY, high ? 3.1 : 4.2)
+      branch(jointX, jointY, tx, ty, 2.3)
+      const offshoot = jointX + (vary() - 0.5) * 43
+      branch(jointX, jointY, offshoot, jointY - 32, 1.8)
+      tips.push([offshoot, jointY - 32, 22 + vary() * 12], [tx, ty, 29 + vary() * 12])
+    }
+    // Broad cool masses below, broken sunlit planes above. Keep the peripheral
+    // sprays sparse so that branches remain visible through and below the crown.
+    for (const [x, y, size] of tips) {
+      const shade = (vary() - 0.5) * 1.35 - x / 330 - (y + 120) / 73
+      for (let layer = 0; layer < 4; layer++) {
+        const tone = clamp(Math.round(layer + 0.45 + shade), 0, foliage.length - 1)
+        ctx.fillStyle = foliage[tone]
+        ctx.beginPath()
+        const count = layer === 0 ? 17 : 27
+        for (let i = 0; i < count; i++) {
+          const a = vary() * Math.PI * 2
+          const distance = size * Math.sqrt(vary())
+          const px = x + Math.cos(a) * distance - 2.8 * layer
+          const py = y + Math.sin(a) * distance * 0.54 + size * (0.26 - layer * 0.22)
+          const r = size * (0.39 - layer * 0.085) * (0.53 + vary() * 0.86)
+          ctx.moveTo(px - r, py + r * 0.13)
+          ctx.lineTo(px - r * 0.35, py - r * 0.59)
+          ctx.lineTo(px + r * 0.8, py - r * 0.42)
+          ctx.lineTo(px + r, py + r * 0.17)
+          ctx.lineTo(px - r * 0.26, py + r * 0.61)
+          ctx.closePath()
+        }
+        ctx.fill()
       }
-      ctx.fill()
     }
     return canvas
   }
-  const crowns = Array.from({ length: 4 }, crown)
-  function canopy(ctx, x, y, r) {
-    const image = crowns[Math.floor(random() * crowns.length)]
-    ctx.drawImage(image, x - 1.5 * r, y - 1.2 * r, 3 * r, 2.4 * r)
+  const trees = Array.from({ length: 5 }, (_, index) => treeSprite(index))
+  function tree(ctx, x, ground, spread, h, index) {
+    ctx.drawImage(trees[index], x - spread / 2, ground - h, spread, h)
   }
   function building(ctx, x, y, w, floors, columns, brick) {
     const side = w * 0.16,
@@ -413,7 +459,8 @@ function district(night) {
     ctx.globalCompositeOperation = 'source-atop'
     rect(ctx, -margin, 0, paddedWidth, 415, color('#d0ded9a3', '#3f4f7398'))
     ctx.globalCompositeOperation = 'source-over'
-    for (let x = -61; x < 1020; x += 49) canopy(ctx, x, 357 + random() * 14, 42)
+    for (let x = -61; x < 1020; x += 49)
+      tree(ctx, x, 396 + random() * 14, 145, 93, Math.floor(random() * trees.length))
     building(ctx, -76, 274, 201, 4, 6, true)
     building(ctx, 192, 343, 148, 2, 4, false)
     building(ctx, 390, 308, 165, 3, 5, true)
@@ -460,14 +507,19 @@ function district(night) {
       for (let x = -74; x < width + margin; x += 44)
         rect(ctx, x, y, 1, y === 415 ? 22 : 112, '#39415025')
     }
-    for (const x of [43, 148, 212, 351, 411, 571, 645, 711, 877, 986]) {
-      const r = 28 + random() * 34
-      ctx.fillStyle = '#121c3542'
+    for (const [x, spread, h, index] of [
+      [20, 180, 113, 3],
+      [189, 218, 127, 1],
+      [355, 166, 102, 0],
+      [547, 138, 88, 2],
+      [684, 221, 132, 4],
+      [897, 196, 116, 0],
+    ]) {
+      ctx.fillStyle = '#121c3538'
       ctx.beginPath()
-      ctx.ellipse(x + 20, 426, r * 1.04, 6, 0, 0, Math.PI * 2)
+      ctx.ellipse(x + h * 0.29, 428, spread * 0.28, 6, 0, 0, Math.PI * 2)
       ctx.fill()
-      rect(ctx, x - 2, 380, 5, 46, color('#64574e', '#1a2232'))
-      canopy(ctx, x, 391 - r * 0.47, r)
+      tree(ctx, x, 427, spread, h, index)
     }
     for (const y of [436, 528]) {
       rect(ctx, -margin, y, paddedWidth, 3, color('#e1daca', '#8b9092'))
@@ -485,22 +537,12 @@ function district(night) {
     for (let x = nearStart; x < width + margin; x += lampSpacing) streetLamp(ctx, x, 536, 1.15, -1)
   })
   const near = plane((ctx) => {
-    for (const [x, y, r] of [
-      [-45, 404, 151],
-      [30, 512, 101],
-      [146, 608, 128],
-      [248, 608, 77],
-      [886, 544, 112],
-      [1037, 475, 177],
-      [431, 652, 119],
-      [605, 650, 106],
-      [770, 629, 151],
-      [924, 592, 116],
-    ]) {
-      rect(ctx, x - 3, y, 7, 106, color('#736850', '#454853'))
-      canopy(ctx, x, y, r)
-    }
-  })
+    tree(ctx, -75, 690, 535, 347, 1)
+    tree(ctx, 214, 732, 415, 223, 0)
+    tree(ctx, 624, 779, 533, 259, 4)
+    tree(ctx, 995, 669, 560, 333, 3)
+    tree(ctx, 843, 763, 401, 261, 2)
+  }, 0.75)
   return { sky, skyline, blocks, curbLamps, near }
 }
 

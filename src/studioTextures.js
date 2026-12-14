@@ -1,46 +1,44 @@
 import { paintBasketball } from './floorObjects'
-import { catBed } from './sleepingCat'
+import { catBed, coatPatch } from './sleepingCat'
 import { paintRug, rug } from './studioFabrics'
 import { keyboardKeys } from './keyboardLayout'
 import { lampBase } from './taskLamp'
 import { drinkSurface, objects, profile } from './studioObjects'
 
-const setup = `import { init } from 'klinecharts'
-import candles from './candles.json'
-
-const host = document.getElementById(
-  'chart'
-)
-const ticker = host?.dataset.ticker
-if (!ticker) throw Error('Missing ticker')
-
-const chart = init('chart')
-if (!chart) throw Error('Missing chart')`
-
-const chartSteps = [
-  `chart.setSymbol({
-  ticker,
-  pricePrecision: 2,
-  volumePrecision: 3
-})`,
-  `chart.setPeriod({
-  type: 'minute', span: 15
-})`,
-  `chart.setDataLoader({
-  getBars: ({ callback }) => {
-    callback(candles, false)
-  }
-})`,
-  `chart.createIndicator({
-  name: 'MA', calcParams: [5],
-  paneId: 'candle_pane'
-}, true)`,
-  "chart.createIndicator('VOL')",
+// Keep the surrounding TypeScript in the editor as the indicator is typed.
+const prefix = `export function calc(
+  data: KLineData[]
+) {
+  const close = data.map(
+    bar => bar.close
+  )
+  return close.map((_, i) => {
+    const ma = (n: number) => {
+      if (i + 1 < n) return
+      const end = i + 1
+      `
+const calculation = `const values = close.slice(
+        end - n, end
+      )
+      const sum = values.reduce(
+        (a, b) => a + b, 0
+      )
+      return sum / n
+    }
+    return {
+`
+const averages = [
+  { period: 5, color: '#ffca63' },
+  { period: 10, color: '#79beff' },
+  { period: 20, color: '#d598ff' },
 ]
-const editorSource = [setup, ...chartSteps].join('\n\n')
-const completedAt = chartSteps.map((step) => editorSource.indexOf(step) + step.length)
+const edits = averages.map(({ period }) => `      ma${period}: ma(${period})`)
+const editorSource = calculation + edits.join(',\n')
+const closingLines = ['    }', '  })', '}']
+const completedAt = edits.map((edit) => editorSource.indexOf(edit) + edit.length)
 export function chartStage(count) {
-  return completedAt.filter((end) => count >= end).length
+  // The preview keeps its last good render until the first new series is ready.
+  return completedAt.filter((end) => count >= end).length || averages.length
 }
 const strokes = []
 let elapsed = 200
@@ -51,6 +49,7 @@ const shifted = {
   '{': '[',
   '}': ']',
   ':': ';',
+  '+': '=',
   '>': '.',
   '?': '/',
   '!': '1',
@@ -58,7 +57,12 @@ const shifted = {
   ' ': '',
   '\n': 'Enter',
 }
-for (const character of editorSource) {
+for (let index = 0; index < editorSource.length; index++) {
+  const character = editorSource[index]
+  // An editor inserts the next line's indentation with the Enter keystroke.
+  if (character === '\n') {
+    while (editorSource[index + 1] === ' ') index++
+  }
   const label = shifted[character] ?? character.toUpperCase()
   const left = '12345QWERTASDFGZXCVB'.includes(label) && label !== ''
   const side = left ? -1 : 1
@@ -71,12 +75,11 @@ for (const character of editorSource) {
     105 + variation + (previous?.side === side ? 54 : 0) + (previous?.finger === finger ? 25 : 0)
   if (previous?.label === 'Enter') elapsed += 210
   if (character === '\n' && previous?.label === 'Enter') elapsed += 370
-  strokes.push({ time: elapsed, label, side, finger })
+  strokes.push({ time: elapsed, count: index + 1, label, side, finger })
 }
 
-// Open on the indicator edit, with data already on screen. On subsequent
-// edits the preview keeps the last successful frame until new bars arrive.
-const startPhase = strokes[completedAt[3] - 1].time
+// Open with the first moving average in place and the next one being typed.
+const startPhase = strokes.find((stroke) => stroke.count === completedAt[0]).time
 export function typingFrame(time) {
   const phase = (time + startPhase) % (elapsed + 2300)
   let next = strokes.findIndex((stroke) => stroke.time > phase)
@@ -85,7 +88,23 @@ export function typingFrame(time) {
   for (let i = next - 1; i >= 0 && phase - strokes[i].time < 320; i--) nearby.unshift(strokes[i])
   for (let i = next; i < strokes.length && strokes[i].time - phase < 320; i++)
     nearby.push(strokes[i])
-  return { count: next, phase, nearby }
+  return { count: strokes[next - 1]?.count ?? 0, phase, nearby }
+}
+
+const splitX = 480
+const editorPaper = '#141a24'
+const previewPaper = '#101722'
+const muted = '#9daec2'
+const ink = '#e5ecf6'
+const up = '#41d6b1'
+const down = '#ff7485'
+
+function tokenColor(token) {
+  if (/^(const|if|return|export|function)$/.test(token)) return '#dba2ff'
+  if (/^(ma|calc|slice|reduce|map)$/.test(token)) return '#f6d68c'
+  if (/^(number|KLineData)$/.test(token)) return '#55dfc2'
+  if (/^\d+$/.test(token)) return '#ffac83'
+  return /^\w/.test(token) ? '#9bd4ff' : '#dbe2ee'
 }
 
 function screenBrush(g) {
@@ -93,11 +112,9 @@ function screenBrush(g) {
     g.fillStyle = color
     g.fillRect(x, y, w, h)
   }
-  const label = (value, x, y, size, color, mono = false) => {
-    g.font =
-      size +
-      'px ' +
-      (mono ? 'Menlo, Consolas, monospace' : '-apple-system, BlinkMacSystemFont, sans-serif')
+  const label = (value, x, y, size, color, mono = false, weight = 400) => {
+    const family = mono ? 'Menlo, Consolas, monospace' : '-apple-system, BlinkMacSystemFont, sans-serif'
+    g.font = weight + ' ' + size + 'px ' + family
     g.fillStyle = color
     g.fillText(value, x, y)
   }
@@ -106,224 +123,177 @@ function screenBrush(g) {
 
 export function drawEditorCode(g, count) {
   const { rect, label } = screenBrush(g)
-  const lines = editorSource.slice(0, count).split('\n')
-  // Wrap at token boundaries so the larger type fits beside the live chart.
-  const rows = []
-  const codeFont = '400 20px Menlo, Consolas, monospace'
-  const codeX = 67,
-    lineHeight = 28
-  g.font = codeFont
-  for (const [index, line] of lines.entries()) {
-    let row = { number: index + 1, tokens: [], width: 0 }
-    rows.push(row)
-    for (const token of line.match(/'[^']*'?|\w+|[^\w']/g) || []) {
-      const width = g.measureText(token).width
-      if (row.width + width > 465 - codeX - 8 && row.tokens.length) {
-        row = { number: null, tokens: [], width: 0 }
-        rows.push(row)
-      }
-      row.tokens.push({ token, width })
-      row.width += width
-    }
-  }
-  const visible = rows.slice(-11)
-  rect(29, 85, 436, 333, '#171c21')
-  rect(29, 85 + (visible.length - 1) * lineHeight, 436, lineHeight, '#252c32')
-  visible.forEach(({ number, tokens }, row) => {
-    const y = 106 + row * lineHeight
-    if (number) label(String(number), 35, y, 14, '#9da9b0', true)
-    g.font = codeFont
+  const before = (prefix + editorSource.slice(0, count)).split('\n')
+  const cursor = before.length - 1
+  const lines = before.concat(closingLines)
+  const first = Math.max(0, cursor - 9)
+  const codeX = 68, lineHeight = 29
+  rect(32, 81, splitX - 32, 335, editorPaper)
+  rect(32, 87 + (cursor - first) * lineHeight, splitX - 32, lineHeight, '#242f40')
+  for (const [row, line] of lines.slice(first, first + 11).entries()) {
+    const index = first + row
+    const y = 108 + row * lineHeight
+    label(String(index + 1).padStart(2), 39, y, 15, index === cursor ? ink : '#748398', true)
     let x = codeX
-    for (const { token, width } of tokens) {
-      const color = token.startsWith("'")
-        ? '#e0aa8e'
-        : /^(import|from|const|if|throw|true|false)$/.test(token)
-          ? '#dfaad9'
-          : /^(init|Error|setSymbol|setPeriod|setDataLoader|callback|createIndicator)$/.test(token)
-            ? '#ece5ad'
-            : /^\d+$/.test(token)
-              ? '#c8deb8'
-              : '#b2dfff'
-      g.fillStyle = color
-      g.fillText(token, x, y)
-      x += width
+    for (const token of line.match(/\w+|\s+|./g) ?? []) {
+      label(token, x, y, 20, tokenColor(token), true)
+      x += g.measureText(token).width
     }
-    if (row === visible.length - 1) rect(x + 1, y - 17, 2, 20, '#eeeeee')
-  })
-
-  rect(190, 418, 275, 22, '#007acc')
-  label(
-    'Ln ' + lines.length + ', Col ' + (lines.at(-1).length + 1) + '    UTF-8    TypeScript',
-    208,
-    433,
-    11,
-    '#ffffff',
-    true,
-  )
+    if (index === cursor) rect(x + 1, y - 17, 2, 21, '#f3f8ff')
+  }
+  rect(150, 416, splitX - 150, 24, '#1f5585')
+  label(`Ln ${cursor + 1}, Col ${before.at(-1).length + 1}    TypeScript`, 230, 433, 14, ink, true)
 }
 
 export function drawScreen(g) {
   g.save()
   const { rect, label } = screenBrush(g)
-  rect(0, 0, 1024, 440, '#20252e')
-  rect(0, 0, 1024, 30, '#333943')
-  for (const [i, color] of ['#f07872', '#ecc16c', '#89bd8c'].entries()) {
+  rect(0, 0, 1024, 440, '#232c3a')
+  for (const [i, color] of ['#fb766e', '#f5c55f', '#79ce8c'].entries()) {
     g.fillStyle = color
     g.beginPath()
-    g.arc(15 + 15 * i, 15, 4, 0, 2 * Math.PI)
+    g.arc(17 + 17 * i, 21, 5, 0, 2 * Math.PI)
     g.fill()
   }
-  g.textAlign = 'center'
-  label('chart.ts — KLineChart', 512, 20, 13, '#d7dce1')
-  g.textAlign = 'left'
-  // The left split uses the compact layout of VS Code's Dark+ theme.
-  rect(0, 31, 465, 387, '#1e1e1e')
-  rect(0, 31, 29, 387, '#333333')
-  rect(0, 33, 2, 29, '#ffffff')
+  // Project title and source path stay visible as the code scrolls.
+  for (const [x, y, h, color] of [[84, 20, 11, up], [94, 12, 14, down], [104, 9, 10, up]]) {
+    rect(x - 1, y - 5, 2, h + 10, color)
+    rect(x - 3, y, 6, h, color)
+  }
+  label('KLineChart', 120, 31, 28, '#f4f7ff', false, 700)
+  label('src   ›   extension   ›   indicator', 295, 28, 18, '#b7c4d7')
+  rect(0, 43, 1024, 38, '#1a2230')
+  rect(0, 43, 32, 373, '#202936')
+  rect(0, 45, 3, 34, '#70b4ff')
   function activityIcon(y, path, color) {
     g.save()
-    g.translate(5, y)
+    g.translate(6, y)
     g.strokeStyle = color
-    g.lineWidth = 1.4
+    g.lineWidth = 1.6
     g.lineJoin = 'round'
     g.stroke(new Path2D(path))
     g.restore()
   }
-  activityIcon(39, 'M3 1 H11 L15 5 V16 H3 Z M11 1 V5 H15 M6 18 H18 V7', '#ffffff')
-  activityIcon(76, 'M14 7 A6 6 0 1 1 2 7 A6 6 0 1 1 14 7 M12 12 L18 18', '#b0b0b0')
+  activityIcon(52, 'M3 1 H11 L15 5 V16 H3 Z M11 1 V5 H15 M6 18 H18 V7', ink)
+  activityIcon(96, 'M14 7 A6 6 0 1 1 2 7 A6 6 0 1 1 14 7 M12 12 L18 18', muted)
   activityIcon(
-    114,
+    139,
     'M5 5 V15 M5 12 Q14 12 14 6 M7 3 A2 2 0 1 1 3 3 A2 2 0 1 1 7 3 M7 17 A2 2 0 1 1 3 17 A2 2 0 1 1 7 17 M16 4 A2 2 0 1 1 12 4 A2 2 0 1 1 16 4',
-    '#b0b0b0',
+    muted,
   )
   activityIcon(
-    151,
+    182,
     'M2 2 H8 V8 H2 Z M2 11 H8 V17 H2 Z M11 11 H17 V17 H11 Z M10 4 L14 0 L18 4 L14 8 Z',
-    '#b0b0b0',
+    muted,
   )
-  rect(29, 31, 436, 28, '#252526')
-  rect(29, 31, 107, 28, '#171c21')
-  rect(29, 31, 107, 2, '#3794ff')
-  label('TS', 40, 50, 12, '#55b6ed', true)
-  label('chart.ts', 62, 50, 13, '#eeeeee')
-  label('×', 120, 50, 14, '#bbbbbb')
-  label('src  ›  chart.ts', 40, 77, 11, '#b2b2b2')
-  drawChartPreview(g, chartSteps.length)
-  rect(0, 418, 1024, 22, '#303b48')
-  rect(0, 418, 465, 22, '#007acc')
-  label('⑂ main', 10, 433, 12, '#ffffff', true)
+  rect(32, 43, 231, 38, editorPaper)
+  rect(32, 43, 231, 3, '#68b5ff')
+  label('TS', 46, 69, 17, '#69baff', true, 700)
+  label('movingAverage.ts', 76, 69, 18, ink)
+  label('×', 239, 69, 19, muted)
+  label('TS', 280, 69, 16, '#69baff', true, 700)
+  label('indicator.ts', 307, 69, 17, muted)
+  rect(0, 416, splitX, 24, '#1f5585')
+  label('⑂ main', 12, 433, 15, '#f1f7ff', true)
+  rect(splitX, 43, 2, 397, '#394556')
+  rect(splitX + 2, 43, 542, 38, '#1c2736')
+  label('KLineChart', 497, 70, 23, ink, false, 650)
+  label('Preview', 639, 69, 18, '#b3c4da')
+  label('localhost:5173', 851, 68, 16, '#a8b9cb', true)
+  drawChartPreview(g, averages.length)
   drawEditorCode(g, editorSource.length)
   g.restore()
 }
 
-export function drawChartPreview(g, stage) {
-  const { rect, label } = screenBrush(g)
-  const up = '#68d9bb',
-    down = '#f28f96',
-    ink = '#e2e9ef',
-    muted = '#b6c3ce'
-  const maColor = '#f0c675'
-  rect(465, 31, 559, 387, '#17202b')
-  rect(465, 31, 559, 31, '#2b333d')
-  label('本地预览   /   localhost:5173', 481, 52, 13, ink)
-  if (stage >= 2) label('DEMO   ·   15 分钟', 481, 84, 16, ink)
-  // A repeatable demo session, with OHLC, average and volume sharing the same bars.
+// Use one deterministic set of 15-minute candles for price, volume and all overlays.
+function makeCandles() {
   let seed = 7919
   const random = () => (seed = (1664525 * seed + 1013904223) >>> 0) / 4294967296
-  const bars = []
   let price = 186.34
-  for (let i = 0; i < 60; i++) {
+  return Array.from({ length: 56 }, (_, i) => {
     const open = price
     price = open + 0.12 + 0.35 * Math.sin(i * 0.22) + (random() - 0.49) * 1.65
-    bars.push({
+    return {
       open,
       close: price,
       high: Math.max(open, price) + 0.14 + 0.75 * random(),
       low: Math.min(open, price) - 0.12 - 0.68 * random(),
       volume: 10 + random() * 16 + Math.abs(price - open) * 19,
-    })
-  }
-  const left = 481,
-    right = 961,
-    top = stage >= 4 ? 135 : 115,
-    bottom = stage === 5 ? 311 : 380,
-    step = (right - left) / bars.length
-  const low = Math.floor(Math.min(...bars.map((b) => b.low)) / 2) * 2
-  const high = Math.ceil(Math.max(...bars.map((b) => b.high)) / 2) * 2
+    }
+  })
+}
+const bars = makeCandles()
+const closes = bars.map((bar) => bar.close)
+const low = Math.floor(Math.min(...bars.map((bar) => bar.low)) / 2) * 2
+const high = Math.ceil(Math.max(...bars.map((bar) => bar.high)) / 2) * 2
+const maxVolume = Math.max(...bars.map((bar) => bar.volume))
+
+export function drawChartPreview(g, stage) {
+  const { rect, label } = screenBrush(g)
+  const left = 495, right = 956, top = 158, bottom = 335
+  const step = (right - left) / bars.length
   const py = (value) => bottom - ((value - low) / (high - low)) * (bottom - top)
   const px = (i) => left + (i + 0.5) * step
   const last = bars.at(-1)
-  label(
-    ['O', 'H', 'L', 'C']
-      .map((key, i) => key + ' ' + [last.open, last.high, last.low, last.close][i].toFixed(2))
-      .join('   '),
-    481,
-    105,
-    11,
-    muted,
-    true,
-  )
+  const marker = last.close >= last.open ? up : down
+  const level = py(last.close)
+  rect(splitX + 2, 81, 542, 359, previewPaper)
+  label('AAPL', left, 111, 23, ink, true, 700)
+  label('15m', 571, 111, 18, muted, true)
+  label(last.close.toFixed(2), 626, 111, 21, marker, true)
+  label('VOL  ' + last.volume.toFixed(2) + 'K', 854, 110, 16, muted, true)
   for (let i = 0; i <= 4; i++) {
-    const value = low + ((high - low) * i) / 4
-    rect(left, py(value), right - left, 1, '#303b48')
-    label(value.toFixed(2), 964, py(value) + 5, 14, muted, true)
+    const value = low + (high - low) * i / 4
+    const y = py(value)
+    rect(left, y, right - left, 1, '#263447')
+    if (Math.abs(y - level) > 17) label(value.toFixed(2), 963, y + 5, 15, muted, true)
   }
   for (let i = 0; i < bars.length; i += 12) {
-    rect(px(i), top, 1, 385 - top, '#283440')
-    label(
-      String(8 + i / 4).padStart(2, '0') + ':00',
-      Math.max(left, px(i) - 15),
-      405,
-      14,
-      muted,
-      true,
-    )
+    rect(px(i), top, 1, 405 - top, '#253244')
+    label(String(8 + i / 4).padStart(2, '0') + ':00', Math.max(left, px(i) - 21), 429, 15, muted, true)
   }
-  const maxVolume = Math.max(...bars.map((b) => b.volume))
+  rect(left, 350, right - left, 1, '#304058')
   bars.forEach((bar, i) => {
     const color = bar.close >= bar.open ? up : down
-    rect(px(i) - 1, py(bar.high), 2, py(bar.low) - py(bar.high), color)
+    rect(px(i) - 0.9, py(bar.high), 1.8, py(bar.low) - py(bar.high), color)
     rect(
       px(i) - 3,
-      Math.round(py(Math.max(bar.open, bar.close))),
+      py(Math.max(bar.open, bar.close)),
       6,
       Math.max(2, Math.abs(py(bar.open) - py(bar.close))),
       color,
     )
-    const height = (bar.volume / maxVolume) * 40
-    if (stage === 5) rect(px(i) - 3, 385 - height, 6, height, color)
+    const height = (bar.volume / maxVolume) * 49
+    rect(px(i) - 3, 405 - height, 6, height, color + 'ad')
   })
-  const marker = last.close >= last.open ? up : down
-  const level = py(last.close)
   g.save()
   g.strokeStyle = marker
   g.lineWidth = 1
-  g.globalAlpha = 0.55
-  g.setLineDash([3, 4])
+  g.globalAlpha = 0.6
+  g.setLineDash([4, 4])
   g.beginPath()
   g.moveTo(left, level)
   g.lineTo(right, level)
   g.stroke()
   g.restore()
-  rect(right, level - 8, 62, 16, marker)
-  label(last.close.toFixed(2), right + 5, level + 4, 12, '#111a21', true)
-  if (stage < 4) return
-  g.beginPath()
-  for (let i = 4; i < bars.length; i++) {
-    const average = bars.slice(i - 4, i + 1).reduce((sum, b) => sum + b.close, 0) / 5
-    if (i === 4) g.moveTo(px(i), py(average))
-    else g.lineTo(px(i), py(average))
-  }
+  rect(right, level - 11, 68, 22, marker)
+  label(last.close.toFixed(2), right + 5, level + 5, 16, '#111a21', true, 600)
   g.save()
-  g.strokeStyle = maColor
-  g.lineWidth = 2.6
+  g.lineWidth = 3
   g.lineJoin = 'round'
-  g.stroke()
+  for (const [index, { period, color }] of averages.slice(0, stage).entries()) {
+    g.beginPath()
+    let mean
+    for (let end = period; end <= closes.length; end++) {
+      const values = closes.slice(end - period, end)
+      mean = values.reduce((sum, value) => sum + value, 0) / period
+      g.lineTo(px(end - 1), py(mean))
+    }
+    g.strokeStyle = color
+    g.stroke()
+    label(`MA${period} ${mean.toFixed(2)}`, left + 152 * index, 139, 17, color, true)
+  }
   g.restore()
-  label('MA5', left, 121, 11, maColor, true)
-  if (stage < 5) return
-  rect(468, 322, 556, 1, '#374451')
-  label('VOL', left, 339, 11, muted, true)
 }
 
 // Bend a cross section of growth rings along each board. The same wood is
@@ -440,7 +410,7 @@ function paintFloorLight(g) {
     shade(-0.68 + 0.208 * side, -0.2 + side * 0.055, 0.24, 0.44, 0.04, 0.54, 0.105)
 }
 
-export function makeAtlas(portrait) {
+export function makeAtlas(portrait, coat) {
   const atlas = document.createElement('canvas')
   atlas.width = atlas.height = 2048
   const g = atlas.getContext('2d')
@@ -455,6 +425,12 @@ export function makeAtlas(portrait) {
     g.restore()
   }
   region(0, 0, floorLight.width, floorLight.height, () => paintFloorLight(g))
+  // The window sky uses a separate texture, leaving this area free for the coat.
+  if (coat) g.drawImage(coat, ...coatPatch)
+  else {
+    g.fillStyle = '#e79955'
+    g.fillRect(...coatPatch)
+  }
   region(...rug.patch, () => paintRug(g))
   // Wrap the grain into a gutter so mipmap filtering across a floor tile edge
   // samples the adjoining planks, including where four tiles meet.
@@ -495,31 +471,6 @@ export function makeAtlas(portrait) {
     g.beginPath()
     g.ellipse(773, 171, 39, 43, 0, 0, Math.PI * 2)
     g.fill()
-  })
-  // A small landscape print above the lamp. Each ridge recedes into the haze.
-  region(1090, 1014, 316, 228, () => {
-    const sky = g.createLinearGradient(0, 0, 0, 190)
-    sky.addColorStop(0, '#e4d6be')
-    sky.addColorStop(0.7, '#ffe3b5')
-    sky.addColorStop(1, '#a5bbae')
-    g.fillStyle = sky
-    g.fillRect(0, 0, 316, 228)
-    g.fillStyle = '#d9643d'
-    g.beginPath()
-    g.arc(214, 68, 33, 0, 2 * Math.PI)
-    g.fill()
-    for (const [i, color] of ['#b6b9a4', '#8baba2', '#5d8983', '#365f60', '#1c4144'].entries()) {
-      g.fillStyle = color
-      g.beginPath()
-      g.moveTo(0, 228)
-      for (let x = 0; x <= 316; x++) {
-        const ridge = 22 * Math.sin(x * 0.021 + i * 1.3) + 8 * Math.cos(x * 0.052 + i)
-        const detail = 3 * Math.sin(x * 0.14 + i) + Math.sin(x * 0.76)
-        g.lineTo(x, 98 + i * 23 + ridge + detail)
-      }
-      g.lineTo(316, 228)
-      g.fill()
-    }
   })
   // The left edge of the tabletop is at U=0, so its gutter wraps around
   // to the far side of the atlas when the GPU samples lower mip levels.
